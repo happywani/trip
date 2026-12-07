@@ -1,9 +1,11 @@
-<!DOCTYPE html>
+import re
+
+html_code = r"""<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>내 여행 · 공동 여행 플래너 (Supabase)</title>
+  <title>내 여행 · 공동 여행 플래너</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -88,15 +90,9 @@
       }
     });
 
-    const STORAGE_KEY = 'trip_planner_shared_v1';
-    const SESSION_KEY = 'trip_planner_session_v1';
-
-    const DEFAULT_USER_PROFILES = [
-      { id: 'u_minsu', name: '김민수', email: 'minsu@trip.kr', password: '1234', color: '#4f46e5', badge: 'MS' },
-      { id: 'u_jiyeon', name: '이지연', email: 'jiyeon@trip.kr', password: '1234', color: '#0ea5e9', badge: 'JY' },
-      { id: 'u_junho', name: '박준호', email: 'junho@trip.kr', password: '1234', color: '#10b981', badge: 'JH' },
-      { id: 'u_seoyeon', name: '최서연', email: 'seoyeon@trip.kr', password: '1234', color: '#f59e0b', badge: 'SY' }
-    ];
+    const STORAGE_KEY = 'trip_planner_clean_v3';
+    const NICKNAME_KEY = 'trip_planner_nickname_v3';
+    const LEGACY_KEYS = ['trip_planner_shared_v1', 'trip_planner_session_v1'];
 
     const CATEGORY_META = {
       landmark: { label: '관광명소', short: '명소', color: '#4f46e5', bg: '#eef2ff', text: '#4338ca', icon: '🏛️' },
@@ -107,505 +103,224 @@
     };
 
     const PLACE_CATALOG = [
-      {
-        id: 'p_jeju_aewo',
-        region: '제주',
-        name: '애월 해안도로 카페거리',
-        category: 'cafe',
-        address: '제주특별자치도 제주시 애월읍 애월해안로',
-        lat: 33.4626,
-        lng: 126.3106,
-        rating: 4.8,
-        cost: 16000,
-        memo: '오션뷰 통창 좌석 추천, 일몰 1시간 전 방문이 좋아요.'
-      },
-      {
-        id: 'p_jeju_seongsan',
-        region: '제주',
-        name: '성산일출봉',
-        category: 'landmark',
-        address: '제주특별자치도 서귀포시 성산읍 일출로 284-12',
-        lat: 33.4581,
-        lng: 126.9425,
-        rating: 4.9,
-        cost: 10000,
-        memo: '등반 코스 약 40~50분 소요, 바람막이 챙기기.'
-      },
-      {
-        id: 'p_jeju_blackpork',
-        region: '제주',
-        name: '서귀포 흑돼지 연탄구이',
-        category: 'restaurant',
-        address: '제주특별자치도 서귀포시 중정로 62',
-        lat: 33.2496,
-        lng: 126.5618,
-        rating: 4.7,
-        cost: 68000,
-        memo: '멜젓 볶음밥 필수, 저녁 피크 타임 웨이팅 확인.'
-      },
-      {
-        id: 'p_jeju_stay',
-        region: '제주',
-        name: '함덕 파노라마 스테이',
-        category: 'stay',
-        address: '제주특별자치도 제주시 조천읍 함덕로 38',
-        lat: 33.5432,
-        lng: 126.6691,
-        rating: 4.8,
-        cost: 185000,
-        memo: '체크인 15:00 / 체크아웃 11:00, 해변 도보 3분.'
-      },
-      {
-        id: 'p_jeju_udo',
-        region: '제주',
-        name: '우도 서빈백사 & 땅콩아이스크림',
-        category: 'landmark',
-        address: '제주특별자치도 제주시 우도면 연평리',
-        lat: 33.5042,
-        lng: 126.9537,
-        rating: 4.7,
-        cost: 24000,
-        memo: '성산항 배편 시간표 미리 확인하기.'
-      },
-      {
-        id: 'p_jeju_hub',
-        region: '제주',
-        name: '제주 렌터카·해안 거점',
-        category: 'transport',
-        address: '제주특별자치도 제주시 용문로 14',
-        lat: 33.4890,
-        lng: 126.4983,
-        rating: 4.6,
-        cost: 55000,
-        memo: '차량 인수 체크 및 주유·동선 정산 기준점.'
-      },
-      {
-        id: 'p_busan_haeundae',
-        region: '부산',
-        name: '해운대 블루라인파크 (해변열차)',
-        category: 'landmark',
-        address: '부산광역시 해운대구 청사포로 116',
-        lat: 35.1632,
-        lng: 129.1806,
-        rating: 4.8,
-        cost: 48000,
-        memo: '미포 → 청사포 구간 바다 뷰 좌석 예매.'
-      },
-      {
-        id: 'p_busan_millak',
-        region: '부산',
-        name: '광안리 수변 & 회센터 맛집',
-        category: 'restaurant',
-        address: '부산광역시 수영구 광안해변로 219',
-        lat: 35.1532,
-        lng: 129.1186,
-        rating: 4.7,
-        cost: 76000,
-        memo: '광안대교 야경 보이는 자리 예약 권장.'
-      },
-      {
-        id: 'p_busan_jeonpo',
-        region: '부산',
-        name: '전포 감성 로스터리 카페',
-        category: 'cafe',
-        address: '부산광역시 부산진구 서전로 46번길',
-        lat: 35.1568,
-        lng: 129.0637,
-        rating: 4.8,
-        cost: 22000,
-        memo: '드립커피와 디저트 세트 인기.'
-      },
-      {
-        id: 'p_busan_stay',
-        region: '부산',
-        name: '해운대 오션스위트 호텔',
-        category: 'stay',
-        address: '부산광역시 해운대구 해운대해변로 298',
-        lat: 35.1604,
-        lng: 129.1645,
-        rating: 4.7,
-        cost: 164000,
-        memo: '루프탑 라운지 이용 가능.'
-      },
-      {
-        id: 'p_busan_station',
-        region: '부산',
-        name: '부산역 환승 거점',
-        category: 'transport',
-        address: '부산광역시 동구 중앙대로 206',
-        lat: 35.1152,
-        lng: 129.0414,
-        rating: 4.6,
-        cost: 12000,
-        memo: '짐 보관함 및 지하철·버스 환승 포인트.'
-      },
-      {
-        id: 'p_gangneung_anmok',
-        region: '강릉',
-        name: '안목해변 커피거리',
-        category: 'cafe',
-        address: '강원특별자치도 강릉시 창해로14번길',
-        lat: 37.7724,
-        lng: 128.9472,
-        rating: 4.8,
-        cost: 21000,
-        memo: '아침 바다 산책 후 핸드드립 커피 한 잔.'
-      },
-      {
-        id: 'p_gangneung_jungang',
-        region: '강릉',
-        name: '강릉 중앙시장 먹거리 투어',
-        category: 'restaurant',
-        address: '강원특별자치도 강릉시 금성로21번길',
-        lat: 37.7544,
-        lng: 128.8962,
-        rating: 4.7,
-        cost: 42000,
-        memo: '닭강정·아이스크림호떡·감자전 포장 리스트.'
-      },
-      {
-        id: 'p_gangneung_jumunjin',
-        region: '강릉',
-        name: '주문진 방파제 & 도깨비 촬영지',
-        category: 'landmark',
-        address: '강원특별자치도 강릉시 주문진읍 해안로 1609',
-        lat: 37.8955,
-        lng: 128.8286,
-        rating: 4.7,
-        cost: 15000,
-        memo: '오전 시간대 비교적 한산함.'
-      },
-      {
-        id: 'p_gangneung_stay',
-        region: '강릉',
-        name: '경포 호수 뷰 부티크 펜션',
-        category: 'stay',
-        address: '강원특별자치도 강릉시 경포로 365',
-        lat: 37.7955,
-        lng: 128.8965,
-        rating: 4.8,
-        cost: 152000,
-        memo: '경포호 산책로 인접, 바비큐 가능.'
-      },
-      {
-        id: 'p_gyeongju_bulguk',
-        region: '경주',
-        name: '불국사 & 석굴암 둘레길',
-        category: 'landmark',
-        address: '경상북도 경주시 불국로 385',
-        lat: 35.7898,
-        lng: 129.3321,
-        rating: 4.9,
-        cost: 18000,
-        memo: '사계절 산책 코스로 좋고 해설 시간 확인 추천.'
-      },
-      {
-        id: 'p_gyeongju_hwangridan',
-        region: '경주',
-        name: '황리단길 한옥 카페 & 다이닝',
-        category: 'restaurant',
-        address: '경상북도 경주시 포석로 1080',
-        lat: 35.8373,
-        lng: 129.2097,
-        rating: 4.7,
-        cost: 54000,
-        memo: '한옥 골목 산책과 함께 브런치·저녁 해결.'
-      },
-      {
-        id: 'p_gyeongju_donggung',
-        region: '경주',
-        name: '동궁과 월지 야경 산책',
-        category: 'landmark',
-        address: '경상북도 경주시 원화로 102',
-        lat: 35.8347,
-        lng: 129.2266,
-        rating: 4.9,
-        cost: 12000,
-        memo: '해 진 직후 연못 반영 야경이 가장 예쁨.'
-      },
-      {
-        id: 'p_gyeongju_stay',
-        region: '경주',
-        name: '교촌마을 한옥 스테이',
-        category: 'stay',
-        address: '경상북도 경주시 교촌길 39-2',
-        lat: 35.8298,
-        lng: 129.2143,
-        rating: 4.8,
-        cost: 170000,
-        memo: '조용한 한옥 마당과 다도체험 제공.'
-      }
+      { id: 'p_jeju_aewol', region: '제주', name: '애월 해안도로 카페거리', category: 'cafe', address: '제주특별자치도 제주시 애월읍 애월해안로', lat: 33.4626, lng: 126.3106, memo: '해안 산책로와 오션뷰 카페가 이어지는 구간' },
+      { id: 'p_jeju_seongsan', region: '제주', name: '성산일출봉', category: 'landmark', address: '제주특별자치도 서귀포시 성산읍 일출로 284-12', lat: 33.4581, lng: 126.9425, memo: '분화구 산책 코스, 아침·오후 시간대 추천' },
+      { id: 'p_jeju_blackpork', region: '제주', name: '서귀포 흑돼지 거리', category: 'restaurant', address: '제주특별자치도 서귀포시 중정로 62', lat: 33.2496, lng: 126.5618, memo: '저녁 식사 동선으로 묶기 좋은 맛집 골목' },
+      { id: 'p_jeju_hamdeok', region: '제주', name: '함덕 해수욕장 스테이', category: 'stay', address: '제주특별자치도 제주시 조천읍 함덕로 38', lat: 33.5432, lng: 126.6691, memo: '해변 인접 숙소, 산책하기 좋음' },
+      { id: 'p_jeju_udo', region: '제주', name: '우도 서빈백사', category: 'landmark', address: '제주특별자치도 제주시 우도면 연평리', lat: 33.5042, lng: 126.9537, memo: '에메랄드빛 해변과 해안 드라이브 코스' },
+      { id: 'p_jeju_hub', region: '제주', name: '제주시청·중앙로 환승 거점', category: 'transport', address: '제주특별자치도 제주시 중앙로 14', lat: 33.4996, lng: 126.5312, memo: '시내 이동·주차 및 동선 출발 거점' },
+
+      { id: 'p_busan_blueline', region: '부산', name: '해운대 블루라인파크', category: 'landmark', address: '부산광역시 해운대구 청사포로 116', lat: 35.1632, lng: 129.1806, memo: '해안선을 따라 달리는 해변열차 랜드마크' },
+      { id: 'p_busan_gwangan', region: '부산', name: '광안리 해변 & 수변 맛집', category: 'restaurant', address: '부산광역시 수영구 광안해변로 219', lat: 35.1532, lng: 129.1186, memo: '광안대교 전망과 식사 코스를 함께 즐기기 좋음' },
+      { id: 'p_busan_jeonpo', region: '부산', name: '전포 카페거리', category: 'cafe', address: '부산광역시 부산진구 서전로 46번길', lat: 35.1568, lng: 129.0637, memo: '골목 로스터리와 디저트 공간 밀집 지역' },
+      { id: 'p_busan_stay', region: '부산', name: '해운대 해변 호텔', category: 'stay', address: '부산광역시 해운대구 해운대해변로 298', lat: 35.1604, lng: 129.1645, memo: '해운대 해수욕장 도보권 숙소' },
+      { id: 'p_busan_hub', region: '부산', name: '서면·부산진 환승 거점', category: 'transport', address: '부산광역시 부산진구 중앙대로 708', lat: 35.1578, lng: 129.0591, memo: '지하철 1·2호선 및 시내 이동 거점' },
+
+      { id: 'p_gangneung_anmok', region: '강릉', name: '안목해변 커피거리', category: 'cafe', address: '강원특별자치도 강릉시 창해로14번길', lat: 37.7724, lng: 128.9472, memo: '바다 전망 카페들이 모인 강릉 대표 명소' },
+      { id: 'p_gangneung_market', region: '강릉', name: '강릉 중앙시장', category: 'restaurant', address: '강원특별자치도 강릉시 금성로21번길', lat: 37.7544, lng: 128.8962, memo: '분식·전·디저트 등 간식과 식사 해결 가능' },
+      { id: 'p_gangneung_jumunjin', region: '강릉', name: '주문진 등대 & 해안 산책로', category: 'landmark', address: '강원특별자치도 강릉시 주문진읍 해안로 1609', lat: 37.8955, lng: 128.8286, memo: '동해 바다를 따라 걷기 좋은 랜드마크' },
+      { id: 'p_gangneung_stay', region: '강릉', name: '경포호 스테이', category: 'stay', address: '강원특별자치도 강릉시 경포로 365', lat: 37.7955, lng: 128.8965, memo: '경포호 산책로 인근 숙소' },
+      { id: 'p_gangneung_hub', region: '강릉', name: '강릉시내·교동 환승 거점', category: 'transport', address: '강원특별자치도 강릉시 경강로 2100', lat: 37.7519, lng: 128.8761, memo: '안목·경포·중앙시장으로 이어지는 이동 거점' },
+
+      { id: 'p_gyeongju_bulguk', region: '경주', name: '불국사', category: 'landmark', address: '경상북도 경주시 불국로 385', lat: 35.7898, lng: 129.3321, memo: '경주 대표 문화유산 랜드마크, 여유롭게 산책 추천' },
+      { id: 'p_gyeongju_hwangridan', region: '경주', name: '황리단길 맛집·카페거리', category: 'restaurant', address: '경상북도 경주시 포석로 1080', lat: 35.8373, lng: 129.2097, memo: '한옥 거리 산책과 식사·카페를 한 번에 해결' },
+      { id: 'p_gyeongju_donggung', region: '경주', name: '동궁과 월지', category: 'landmark', address: '경상북도 경주시 원화로 102', lat: 35.8347, lng: 129.2266, memo: '저녁 시간대 연못과 조명이 어우러지는 명소' },
+      { id: 'p_gyeongju_stay', region: '경주', name: '교촌한옥마을 스테이', category: 'stay', address: '경상북도 경주시 교촌길 39-2', lat: 35.8298, lng: 129.2143, memo: '전통 한옥 분위기의 숙소' },
+      { id: 'p_gyeongju_hub', region: '경주', name: '경주시내·대릉원 이동 거점', category: 'transport', address: '경상북도 경주시 첨성로 100', lat: 35.8358, lng: 129.2116, memo: '황리단길·동궁과 월지 도보·차량 이동 거점' }
     ];
 
-    function buildInitialSharedData() {
-      return {
-        users: DEFAULT_USER_PROFILES.map(u => ({ ...u })),
-        trips: [
-          {
-            id: 'trip_jeju_spring',
-            title: '제주 감귤 & 오션뷰 힐링 여행',
-            destination: '제주',
-            startDate: '2026-05-14',
-            endDate: '2026-05-16',
-            coverGradient: 'linear-gradient(135deg, #4f46e5 0%, #0ea5e9 100%)',
-            ownerId: 'u_minsu',
-            memberIds: ['u_minsu', 'u_jiyeon', 'u_junho'],
-            days: [
-              {
-                dayNumber: 1,
-                date: '2026-05-14',
-                label: '1일차',
-                places: [
-                  {
-                    uid: 'pl_101',
-                    placeId: 'p_jeju_hub',
-                    name: '제주 렌터카·해안 거점',
-                    category: 'transport',
-                    address: '제주특별자치도 제주시 용문로 14',
-                    lat: 33.4890,
-                    lng: 126.4983,
-                    timeSlot: '10:30',
-                    cost: 55000,
-                    paidBy: 'u_minsu',
-                    memo: '차량 픽업 및 보험 확인 후 애월 방면 출발',
-                    votes: ['u_minsu', 'u_jiyeon'],
-                    comments: [
-                      { id: 'c_1', authorId: 'u_jiyeon', text: '완전자차 포함으로 예약했어!', createdAt: '오전 09:20' }
-                    ]
-                  },
-                  {
-                    uid: 'pl_102',
-                    placeId: 'p_jeju_aewo',
-                    name: '애월 해안도로 카페거리',
-                    category: 'cafe',
-                    address: '제주특별자치도 제주시 애월읍 애월해안로',
-                    lat: 33.4626,
-                    lng: 126.3106,
-                    timeSlot: '12:00',
-                    cost: 24000,
-                    paidBy: 'u_jiyeon',
-                    memo: '바다 보면서 커피 & 크로플',
-                    votes: ['u_minsu', 'u_jiyeon', 'u_junho'],
-                    comments: [
-                      { id: 'c_2', authorId: 'u_junho', text: '여기 사진 진짜 잘 나올 듯', createdAt: '오전 10:05' }
-                    ]
-                  },
-                  {
-                    uid: 'pl_103',
-                    placeId: 'p_jeju_stay',
-                    name: '함덕 파노라마 스테이',
-                    category: 'stay',
-                    address: '제주특별자치도 제주시 조천읍 함덕로 38',
-                    lat: 33.5432,
-                    lng: 126.6691,
-                    timeSlot: '16:00',
-                    cost: 185000,
-                    paidBy: 'u_minsu',
-                    memo: '숙소 체크인 및 함덕 해변 산책',
-                    votes: ['u_minsu', 'u_jiyeon', 'u_junho'],
-                    comments: []
-                  }
-                ]
-              },
-              {
-                dayNumber: 2,
-                date: '2026-05-15',
-                label: '2일차',
-                places: [
-                  {
-                    uid: 'pl_201',
-                    placeId: 'p_jeju_seongsan',
-                    name: '성산일출봉',
-                    category: 'landmark',
-                    address: '제주특별자치도 서귀포시 성산읍 일출로 284-12',
-                    lat: 33.4581,
-                    lng: 126.9425,
-                    timeSlot: '09:30',
-                    cost: 15000,
-                    paidBy: 'u_junho',
-                    memo: '아침 공기 마시며 가볍게 트레킹',
-                    votes: ['u_minsu', 'u_junho'],
-                    comments: []
-                  },
-                  {
-                    uid: 'pl_202',
-                    placeId: 'p_jeju_blackpork',
-                    name: '서귀포 흑돼지 연탄구이',
-                    category: 'restaurant',
-                    address: '제주특별자치도 서귀포시 중정로 62',
-                    lat: 33.2496,
-                    lng: 126.5618,
-                    timeSlot: '18:30',
-                    cost: 84000,
-                    paidBy: 'u_jiyeon',
-                    memo: '흑돼지 오겹+목살 세트 및 볶음밥',
-                    votes: ['u_minsu', 'u_jiyeon', 'u_junho'],
-                    comments: [
-                      { id: 'c_3', authorId: 'u_minsu', text: '저녁은 여기 무조건 찬성!', createdAt: '어제' }
-                    ]
-                  }
-                ]
-              },
-              {
-                dayNumber: 3,
-                date: '2026-05-16',
-                label: '3일차',
-                places: [
-                  {
-                    uid: 'pl_301',
-                    placeId: 'p_jeju_udo',
-                    name: '우도 서빈백사 & 땅콩아이스크림',
-                    category: 'landmark',
-                    address: '제주특별자치도 제주시 우도면 연평리',
-                    lat: 33.5042,
-                    lng: 126.9537,
-                    timeSlot: '11:00',
-                    cost: 28000,
-                    paidBy: 'u_junho',
-                    memo: '에메랄드 바다 산책 및 기념품 구매',
-                    votes: ['u_jiyeon', 'u_junho'],
-                    comments: []
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            id: 'trip_busan_weekend',
-            title: '부산 야경 & 미식 주말 투어',
-            destination: '부산',
-            startDate: '2026-06-05',
-            endDate: '2026-06-06',
-            coverGradient: 'linear-gradient(135deg, #0f766e 0%, #2563eb 100%)',
-            ownerId: 'u_jiyeon',
-            memberIds: ['u_jiyeon', 'u_minsu', 'u_seoyeon'],
-            days: [
-              {
-                dayNumber: 1,
-                date: '2026-06-05',
-                label: '1일차',
-                places: [
-                  {
-                    uid: 'pl_b101',
-                    placeId: 'p_busan_haeundae',
-                    name: '해운대 블루라인파크 (해변열차)',
-                    category: 'landmark',
-                    address: '부산광역시 해운대구 청사포로 116',
-                    lat: 35.1632,
-                    lng: 129.1806,
-                    timeSlot: '14:00',
-                    cost: 48000,
-                    paidBy: 'u_jiyeon',
-                    memo: '해변열차 탑승 후 청사포 산책',
-                    votes: ['u_jiyeon', 'u_seoyeon'],
-                    comments: []
-                  },
-                  {
-                    uid: 'pl_b102',
-                    placeId: 'p_busan_millak',
-                    name: '광안리 수변 & 회센터 맛집',
-                    category: 'restaurant',
-                    address: '부산광역시 수영구 광안해변로 219',
-                    lat: 35.1532,
-                    lng: 129.1186,
-                    timeSlot: '19:00',
-                    cost: 90000,
-                    paidBy: 'u_seoyeon',
-                    memo: '광안대교 뷰 저녁 식사',
-                    votes: ['u_jiyeon', 'u_minsu', 'u_seoyeon'],
-                    comments: []
-                  }
-                ]
-              },
-              {
-                dayNumber: 2,
-                date: '2026-06-06',
-                label: '2일차',
-                places: [
-                  {
-                    uid: 'pl_b201',
-                    placeId: 'p_busan_jeonpo',
-                    name: '전포 감성 로스터리 카페',
-                    category: 'cafe',
-                    address: '부산광역시 부산진구 서전로 46번길',
-                    lat: 35.1568,
-                    lng: 129.0637,
-                    timeSlot: '11:30',
-                    cost: 24000,
-                    paidBy: 'u_minsu',
-                    memo: '브런치 겸 커피 타임',
-                    votes: ['u_jiyeon', 'u_minsu'],
-                    comments: []
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      };
+    function cleanupLegacyStorage() {
+      try {
+        LEGACY_KEYS.forEach(k => localStorage.removeItem(k));
+      } catch (e) {}
     }
 
-    function loadSharedData() {
+    function getNickname() {
+      try {
+        const saved = (localStorage.getItem(NICKNAME_KEY) || '').trim();
+        return saved || '여행자';
+      } catch (e) {
+        return '여행자';
+      }
+    }
+
+    function setNickname(name) {
+      const clean = (name || '').trim() || '여행자';
+      try {
+        localStorage.setItem(NICKNAME_KEY, clean);
+      } catch (e) {}
+      return clean;
+    }
+
+    function getInitials(name) {
+      const clean = (name || '여행자').trim();
+      return clean.slice(0, 2) || '여행';
+    }
+
+    function buildInitialTrips() {
+      return [
+        {
+          id: 'trip_jeju_plan',
+          title: '제주 2박 3일 일정',
+          destination: '제주',
+          startDate: '2026-05-14',
+          endDate: '2026-05-16',
+          coverGradient: 'linear-gradient(135deg, #4f46e5 0%, #0ea5e9 100%)',
+          days: [
+            {
+              dayNumber: 1,
+              date: '2026-05-14',
+              label: '1일차',
+              places: [
+                {
+                  uid: 'pl_101',
+                  placeId: 'p_jeju_hub',
+                  name: '제주시청·중앙로 환승 거점',
+                  category: 'transport',
+                  address: '제주특별자치도 제주시 중앙로 14',
+                  lat: 33.4996,
+                  lng: 126.5312,
+                  timeSlot: '10:30',
+                  addedBy: '여행자',
+                  memo: '시내 출발 거점',
+                  votes: [],
+                  comments: []
+                },
+                {
+                  uid: 'pl_102',
+                  placeId: 'p_jeju_aewol',
+                  name: '애월 해안도로 카페거리',
+                  category: 'cafe',
+                  address: '제주특별자치도 제주시 애월읍 애월해안로',
+                  lat: 33.4626,
+                  lng: 126.3106,
+                  timeSlot: '12:00',
+                  addedBy: '여행자',
+                  memo: '해안 드라이브 후 카페 휴식',
+                  votes: [],
+                  comments: []
+                },
+                {
+                  uid: 'pl_103',
+                  placeId: 'p_jeju_hamdeok',
+                  name: '함덕 해수욕장 스테이',
+                  category: 'stay',
+                  address: '제주특별자치도 제주시 조천읍 함덕로 38',
+                  lat: 33.5432,
+                  lng: 126.6691,
+                  timeSlot: '16:00',
+                  addedBy: '여행자',
+                  memo: '숙소 체크인',
+                  votes: [],
+                  comments: []
+                }
+              ]
+            },
+            {
+              dayNumber: 2,
+              date: '2026-05-15',
+              label: '2일차',
+              places: [
+                {
+                  uid: 'pl_201',
+                  placeId: 'p_jeju_seongsan',
+                  name: '성산일출봉',
+                  category: 'landmark',
+                  address: '제주특별자치도 서귀포시 성산읍 일출로 284-12',
+                  lat: 33.4581,
+                  lng: 126.9425,
+                  timeSlot: '09:30',
+                  addedBy: '여행자',
+                  memo: '아침 산책 코스',
+                  votes: [],
+                  comments: []
+                },
+                {
+                  uid: 'pl_202',
+                  placeId: 'p_jeju_blackpork',
+                  name: '서귀포 흑돼지 거리',
+                  category: 'restaurant',
+                  address: '제주특별자치도 서귀포시 중정로 62',
+                  lat: 33.2496,
+                  lng: 126.5618,
+                  timeSlot: '18:30',
+                  addedBy: '여행자',
+                  memo: '저녁 식사 장소',
+                  votes: [],
+                  comments: []
+                }
+              ]
+            },
+            {
+              dayNumber: 3,
+              date: '2026-05-16',
+              label: '3일차',
+              places: [
+                {
+                  uid: 'pl_301',
+                  placeId: 'p_jeju_udo',
+                  name: '우도 서빈백사',
+                  category: 'landmark',
+                  address: '제주특별자치도 제주시 우도면 연평리',
+                  lat: 33.5042,
+                  lng: 126.9537,
+                  timeSlot: '11:00',
+                  addedBy: '여행자',
+                  memo: '해변 산책',
+                  votes: [],
+                  comments: []
+                }
+              ]
+            }
+          ]
+        }
+      ];
+    }
+
+    function loadTrips() {
+      cleanupLegacyStorage();
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          const init = buildInitialSharedData();
-          saveSharedData(init);
+          const init = buildInitialTrips();
+          saveTrips(init);
           return init;
         }
         const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed.users) || !Array.isArray(parsed.trips)) {
-          const init = buildInitialSharedData();
-          saveSharedData(init);
+        if (!Array.isArray(parsed) || !parsed.length) {
+          const init = buildInitialTrips();
+          saveTrips(init);
           return init;
         }
         return parsed;
       } catch (e) {
-        const init = buildInitialSharedData();
-        saveSharedData(init);
+        const init = buildInitialTrips();
+        saveTrips(init);
         return init;
       }
     }
 
-    function saveSharedData(data) {
+    function saveTrips(tripsData) {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tripsData));
       } catch (e) {
-        console.warn('로컬 저장 실패:', e);
+        console.warn('저장 실패:', e);
       }
     }
 
-    function getSavedSessionUserId() {
-      try {
-        return localStorage.getItem(SESSION_KEY) || null;
-      } catch (e) {
-        return null;
-      }
-    }
-
-    function setSavedSessionUserId(userId) {
-      try {
-        if (userId) localStorage.setItem(SESSION_KEY, userId);
-        else localStorage.removeItem(SESSION_KEY);
-      } catch (e) {}
-    }
-
-    let sharedData = loadSharedData();
-    let currentUser = null;
-    let authMode = 'login';
-    let isBootstrapping = true;
+    let trips = loadTrips();
+    let currentNickname = getNickname();
 
     let appState = {
       activeView: 'trips',
-      selectedTripId: sharedData.trips[0]?.id || null,
+      selectedTripId: trips[0]?.id || null,
       selectedDayNumber: 1,
       selectedPlaceUid: null,
       searchQuery: '',
       searchCategory: 'all',
       searchRegion: 'all',
       searchTargetDay: 1,
-      searchSelectedPlaceId: null,
-      detailTab: 'itinerary'
+      searchSelectedPlaceId: null
     };
 
     const leafletMaps = new Map();
@@ -649,7 +364,7 @@
         el.style.opacity = '0';
         el.style.transform = 'translateY(6px)';
         setTimeout(() => el.remove(), 220);
-      }, 2400);
+      }, 2200);
     }
 
     function escapeHtml(str) {
@@ -662,28 +377,11 @@
         .replace(/'/g, '&#39;');
     }
 
-    function formatWon(amount) {
-      const n = Number(amount) || 0;
-      return '₩' + n.toLocaleString('ko-KR');
-    }
-
-    function getUserById(userId) {
-      return (
-        sharedData.users.find(u => u.id === userId) || {
-          id: userId,
-          name: '여행자',
-          email: '',
-          color: '#6366f1',
-          badge: 'TR'
-        }
-      );
-    }
-
     function getCurrentTrip() {
-      if (!sharedData.trips.length) return null;
-      let trip = sharedData.trips.find(t => t.id === appState.selectedTripId);
+      if (!trips.length) return null;
+      let trip = trips.find(t => t.id === appState.selectedTripId);
       if (!trip) {
-        trip = sharedData.trips[0];
+        trip = trips[0];
         appState.selectedTripId = trip.id;
       }
       return trip;
@@ -697,13 +395,6 @@
         appState.selectedDayNumber = day.dayNumber;
       }
       return day;
-    }
-
-    function getTripTotalCost(trip) {
-      if (!trip) return 0;
-      return trip.days.reduce((sum, day) => {
-        return sum + day.places.reduce((dSum, p) => dSum + (Number(p.cost) || 0), 0);
-      }, 0);
     }
 
     function getTripAllPlaces(trip) {
@@ -720,66 +411,6 @@
         });
       });
       return list;
-    }
-
-    function computeSettlement(trip) {
-      const memberIds = trip.memberIds && trip.memberIds.length ? trip.memberIds : [trip.ownerId];
-      const paidMap = {};
-      memberIds.forEach(id => {
-        paidMap[id] = 0;
-      });
-
-      let totalCost = 0;
-      trip.days.forEach(day => {
-        day.places.forEach(place => {
-          const cost = Number(place.cost) || 0;
-          totalCost += cost;
-          const payer = place.paidBy && paidMap[place.paidBy] !== undefined ? place.paidBy : memberIds[0];
-          if (payer) {
-            paidMap[payer] = (paidMap[payer] || 0) + cost;
-          }
-        });
-      });
-
-      const count = Math.max(1, memberIds.length);
-      const perPerson = Math.round(totalCost / count);
-
-      const balances = memberIds.map(id => {
-        const user = getUserById(id);
-        const paid = paidMap[id] || 0;
-        const diff = paid - perPerson;
-        return { user, paid, shouldPay: perPerson, diff };
-      });
-
-      const debtors = balances
-        .filter(b => b.diff < 0)
-        .map(b => ({ ...b, remaining: Math.abs(b.diff) }))
-        .sort((a, b) => b.remaining - a.remaining);
-
-      const creditors = balances
-        .filter(b => b.diff > 0)
-        .map(b => ({ ...b, remaining: b.diff }))
-        .sort((a, b) => b.remaining - a.remaining);
-
-      const transfers = [];
-      let i = 0;
-      let j = 0;
-      while (i < debtors.length && j < creditors.length) {
-        const amt = Math.min(debtors[i].remaining, creditors[j].remaining);
-        if (amt > 0) {
-          transfers.push({
-            from: debtors[i].user,
-            to: creditors[j].user,
-            amount: amt
-          });
-        }
-        debtors[i].remaining -= amt;
-        creditors[j].remaining -= amt;
-        if (debtors[i].remaining === 0) i++;
-        if (creditors[j].remaining === 0) j++;
-      }
-
-      return { totalCost, perPerson, balances, transfers };
     }
 
     function computeDateList(startDateStr, endDateStr) {
@@ -802,171 +433,62 @@
       return dates.length ? dates : [startDateStr];
     }
 
-    async function bootstrapAuthAndData() {
-      isBootstrapping = true;
-      renderApp();
-
-      try {
-        if (supabaseClient && supabaseClient.auth && typeof supabaseClient.auth.getSession === 'function') {
-          const { data } = await supabaseClient.auth.getSession();
-          const sbUser = data?.session?.user;
-          if (sbUser && sbUser.email) {
-            let found = sharedData.users.find(u => u.email.toLowerCase() === sbUser.email.toLowerCase());
-            if (!found) {
-              const displayName = sbUser.user_metadata?.name || sbUser.email.split('@')[0];
-              const palette = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899'];
-              found = {
-                id: 'u_' + sbUser.id.slice(0, 8),
-                name: displayName,
-                email: sbUser.email,
-                password: '',
-                color: palette[sharedData.users.length % palette.length],
-                badge: displayName.slice(0, 2).toUpperCase()
-              };
-              sharedData.users.push(found);
-              saveSharedData(sharedData);
-            }
-            currentUser = found;
-            setSavedSessionUserId(found.id);
-          }
+    function openNicknameModal() {
+      const modalRoot = document.getElementById('modal-root');
+      modalRoot.innerHTML = `
+        <div class="fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this)closeModal()">
+          <div class="bg-white w-full max-w-[460px] rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-base font-extrabold text-slate-900">내 닉네임 설정</h3>
+                <p class="text-xs text-slate-500 mt-0.5">일정을 추가하거나 메모·투표를 남길 때 표시됩니다.</p>
+              </div>
+              <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
+            </div>
+            <form onsubmit="submitNickname(event)" class="space-y-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">닉네임</label>
+                <input id="nickname-input" type="text" maxlength="20" required value="${escapeHtml(currentNickname)}" placeholder="닉네임을 입력하세요" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
+              </div>
+              <div class="pt-1 flex gap-2">
+                <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">취소</button>
+                <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold">저장</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+      setTimeout(() => {
+        const inp = document.getElementById('nickname-input');
+        if (inp) {
+          inp.focus();
+          inp.select();
         }
-      } catch (e) {
-        console.warn('세션 확인 중 안내:', e);
-      }
-
-      if (!currentUser) {
-        const savedId = getSavedSessionUserId();
-        if (savedId) {
-          const found = sharedData.users.find(u => u.id === savedId);
-          if (found) currentUser = found;
-        }
-      }
-
-      isBootstrapping = false;
-      renderApp();
+      }, 30);
     }
 
-    function handleQuickDemoLogin(userId) {
-      const user = sharedData.users.find(u => u.id === userId);
-      if (!user) return;
-      currentUser = user;
-      setSavedSessionUserId(user.id);
-      appState.activeView = 'trips';
-      showToast(`${user.name}님으로 접속했습니다.`, 'success');
-      renderApp();
-    }
-
-    function handleAuthSubmit(event) {
+    function submitNickname(event) {
       event.preventDefault();
-      const emailInput = document.getElementById('auth-email');
-      const pwInput = document.getElementById('auth-password');
-      const nameInput = document.getElementById('auth-name');
-
-      const email = (emailInput?.value || '').trim().toLowerCase();
-      const password = (pwInput?.value || '').trim();
-      const name = (nameInput?.value || '').trim();
-
-      if (!email) {
-        showToast('이메일을 입력해 주세요.', 'error');
+      const val = (document.getElementById('nickname-input')?.value || '').trim();
+      if (!val) {
+        showToast('닉네임을 입력해 주세요.', 'error');
         return;
       }
-
-      if (authMode === 'register') {
-        if (!name) {
-          showToast('이름을 입력해 주세요.', 'error');
-          return;
-        }
-        const exists = sharedData.users.find(u => u.email.toLowerCase() === email);
-        if (exists) {
-          currentUser = exists;
-          setSavedSessionUserId(exists.id);
-          appState.activeView = 'trips';
-          showToast(`기존 계정(${exists.name}님)으로 로그인했습니다.`, 'success');
-          renderApp();
-          return;
-        }
-        const palette = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899'];
-        const newUser = {
-          id: 'u_' + Date.now().toString(36),
-          name,
-          email,
-          password: password || '1234',
-          color: palette[sharedData.users.length % palette.length],
-          badge: name.slice(0, 2).toUpperCase()
-        };
-        sharedData.users.push(newUser);
-        saveSharedData(sharedData);
-        currentUser = newUser;
-        setSavedSessionUserId(newUser.id);
-        appState.activeView = 'trips';
-        showToast(`${newUser.name}님 회원가입이 완료되었습니다!`, 'success');
-        renderApp();
-        return;
-      }
-
-      const matched = sharedData.users.find(u => u.email.toLowerCase() === email);
-      if (matched) {
-        currentUser = matched;
-        setSavedSessionUserId(matched.id);
-        appState.activeView = 'trips';
-        showToast(`${matched.name}님 환영합니다!`, 'success');
-        renderApp();
-      } else {
-        const inferredName = email.split('@')[0] || '여행자';
-        const palette = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899'];
-        const autoUser = {
-          id: 'u_' + Date.now().toString(36),
-          name: inferredName,
-          email,
-          password: password || '1234',
-          color: palette[sharedData.users.length % palette.length],
-          badge: inferredName.slice(0, 2).toUpperCase()
-        };
-        sharedData.users.push(autoUser);
-        saveSharedData(sharedData);
-        currentUser = autoUser;
-        setSavedSessionUserId(autoUser.id);
-        appState.activeView = 'trips';
-        showToast(`${autoUser.name}님 계정으로 시작합니다!`, 'success');
-        renderApp();
-      }
-    }
-
-    function handleLogout() {
-      currentUser = null;
-      setSavedSessionUserId(null);
-      disposeMaps([]);
-      showToast('로그아웃되었습니다.');
+      currentNickname = setNickname(val);
+      closeModal();
+      showToast(`닉네임이 '${currentNickname}'(으)로 설정되었습니다.`, 'success');
       renderApp();
     }
 
     function openCreateTripModal() {
       const modalRoot = document.getElementById('modal-root');
-      const memberCheckboxes = sharedData.users
-        .map(u => {
-          const checked = u.id === currentUser.id ? 'checked' : '';
-          return `
-            <label class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
-              <div class="flex items-center gap-2.5">
-                <span class="w-7 h-7 rounded-full text-white text-xs font-bold flex items-center justify-center" style="background:${u.color}">${escapeHtml(u.badge)}</span>
-                <div>
-                  <div class="text-xs font-bold text-slate-800">${escapeHtml(u.name)}</div>
-                  <div class="text-[11px] text-slate-400">${escapeHtml(u.email)}</div>
-                </div>
-              </div>
-              <input type="checkbox" name="tripMember" value="${u.id}" ${checked} class="w-4 h-4 accent-indigo-600 rounded" />
-            </label>
-          `;
-        })
-        .join('');
-
       modalRoot.innerHTML = `
         <div class="fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this)closeModal()">
           <div class="bg-white w-full max-w-[460px] rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between mb-4">
               <div>
-                <h3 class="text-base font-extrabold text-slate-900">새 공동 여행 만들기</h3>
-                <p class="text-xs text-slate-500 mt-0.5">일정과 예산을 함께 조율할 멤버를 선택하세요.</p>
+                <h3 class="text-base font-extrabold text-slate-900">새 여행 만들기</h3>
+                <p class="text-xs text-slate-500 mt-0.5">여행지와 일정을 설정해 새 여행을 만드세요.</p>
               </div>
               <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
             </div>
@@ -974,7 +496,7 @@
             <form onsubmit="submitNewTrip(event)" class="space-y-3.5">
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">여행 제목</label>
-                <input id="new-trip-title" type="text" required placeholder="예: 제주 우도 & 성산 감성 여행" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
+                <input id="new-trip-title" type="text" required placeholder="예: 경주 1박 2일 산책 여행" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
               </div>
 
               <div class="grid grid-cols-2 gap-2.5">
@@ -985,15 +507,15 @@
                     <option value="부산">부산</option>
                     <option value="강릉">강릉</option>
                     <option value="경주">경주</option>
-                    <option value="국내 자유">국내 자유</option>
+                    <option value="국내">국내</option>
                   </select>
                 </div>
                 <div>
                   <label class="block text-xs font-bold text-slate-700 mb-1">테마 컬러</label>
                   <select id="new-trip-theme" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-indigo-500">
                     <option value="linear-gradient(135deg, #4f46e5 0%, #0ea5e9 100%)">인디고 블루</option>
-                    <option value="linear-gradient(135deg, #0f766e 0%, #10b981 100%)">에메랄드 숲</option>
-                    <option value="linear-gradient(135deg, #e11d48 0%, #f59e0b 100%)">선셋 코랄</option>
+                    <option value="linear-gradient(135deg, #0f766e 0%, #10b981 100%)">에메랄드 그린</option>
+                    <option value="linear-gradient(135deg, #e11d48 0%, #f59e0b 100%)">코랄 선셋</option>
                   </select>
                 </div>
               </div>
@@ -1005,14 +527,7 @@
                 </div>
                 <div>
                   <label class="block text-xs font-bold text-slate-700 mb-1">종료일</label>
-                  <input id="new-trip-end" type="date" value="2026-07-12" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
-                </div>
-              </div>
-
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1.5">함께하는 동행 멤버</label>
-                <div class="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
-                  ${memberCheckboxes}
+                  <input id="new-trip-end" type="date" value="2026-07-11" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
                 </div>
               </div>
 
@@ -1034,17 +549,11 @@
         document.getElementById('new-trip-theme')?.value ||
         'linear-gradient(135deg, #4f46e5 0%, #0ea5e9 100%)';
       const startDate = document.getElementById('new-trip-start')?.value || '2026-07-10';
-      const endDate = document.getElementById('new-trip-end')?.value || '2026-07-12';
+      const endDate = document.getElementById('new-trip-end')?.value || '2026-07-11';
 
       if (!title) {
         showToast('여행 제목을 입력해 주세요.', 'error');
         return;
-      }
-
-      const checkedBoxes = Array.from(document.querySelectorAll('input[name="tripMember"]:checked'));
-      const memberIds = checkedBoxes.map(cb => cb.value);
-      if (!memberIds.includes(currentUser.id)) {
-        memberIds.unshift(currentUser.id);
       }
 
       const dates = computeDateList(startDate, endDate);
@@ -1062,87 +571,20 @@
         startDate: dates[0],
         endDate: dates[dates.length - 1],
         coverGradient,
-        ownerId: currentUser.id,
-        memberIds,
         days
       };
 
-      sharedData.trips.unshift(newTrip);
-      saveSharedData(sharedData);
+      trips.unshift(newTrip);
+      saveTrips(trips);
       closeModal();
 
       appState.selectedTripId = newTrip.id;
       appState.selectedDayNumber = 1;
       appState.selectedPlaceUid = null;
-      appState.searchRegion = destination === '국내 자유' ? 'all' : destination;
+      appState.searchRegion = ['제주', '부산', '강릉', '경주'].includes(destination) ? destination : 'all';
       appState.activeView = 'detail';
-      appState.detailTab = 'itinerary';
 
-      showToast('새 공동 여행이 생성되었습니다!', 'success');
-      renderApp();
-    }
-
-    function openInviteMemberModal() {
-      const trip = getCurrentTrip();
-      if (!trip) return;
-      const modalRoot = document.getElementById('modal-root');
-
-      const rows = sharedData.users
-        .map(u => {
-          const isJoined = trip.memberIds.includes(u.id);
-          return `
-            <div class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200">
-              <div class="flex items-center gap-2.5">
-                <span class="w-8 h-8 rounded-full text-white text-xs font-bold flex items-center justify-center" style="background:${u.color}">${escapeHtml(u.badge)}</span>
-                <div>
-                  <div class="text-xs font-bold text-slate-800">${escapeHtml(u.name)} ${u.id === trip.ownerId ? '<span class="text-[10px] text-indigo-600 font-extrabold">(방장)</span>' : ''}</div>
-                  <div class="text-[11px] text-slate-400">${escapeHtml(u.email)}</div>
-                </div>
-              </div>
-              <button onclick="toggleTripMember('${u.id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold ${
-                isJoined ? 'bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-600' : 'bg-indigo-600 text-white hover:bg-indigo-700'
-              }">${isJoined ? '참여중' : '초대 추가'}</button>
-            </div>
-          `;
-        })
-        .join('');
-
-      modalRoot.innerHTML = `
-        <div class="fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this)closeModal()">
-          <div class="bg-white w-full max-w-[460px] rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl">
-            <div class="flex items-center justify-between mb-3">
-              <div>
-                <h3 class="text-base font-extrabold text-slate-900">동행 멤버 관리</h3>
-                <p class="text-xs text-slate-500">멤버를 추가하면 일정 투표 및 정산 대상에 반영됩니다.</p>
-              </div>
-              <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
-            </div>
-            <div class="space-y-2 max-h-72 overflow-y-auto mb-4">
-              ${rows}
-            </div>
-            <button onclick="closeModal()" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-bold">완료</button>
-          </div>
-        </div>
-      `;
-    }
-
-    function toggleTripMember(userId) {
-      const trip = getCurrentTrip();
-      if (!trip) return;
-      if (userId === trip.ownerId) {
-        showToast('여행 방장은 제외할 수 없습니다.', 'error');
-        return;
-      }
-      const idx = trip.memberIds.indexOf(userId);
-      if (idx >= 0) {
-        trip.memberIds.splice(idx, 1);
-        showToast('멤버가 목록에서 제외되었습니다.');
-      } else {
-        trip.memberIds.push(userId);
-        showToast('새 동행 멤버가 추가되었습니다!', 'success');
-      }
-      saveSharedData(sharedData);
-      openInviteMemberModal();
+      showToast('새 여행이 생성되었습니다!', 'success');
       renderApp();
     }
 
@@ -1156,25 +598,31 @@
         .map(d => `<option value="${d.dayNumber}" ${d.dayNumber === dayNum ? 'selected' : ''}>${escapeHtml(d.label)} (${escapeHtml(d.date)})</option>`)
         .join('');
 
-      const payerOptions = trip.memberIds
-        .map(id => {
-          const u = getUserById(id);
-          return `<option value="${u.id}" ${u.id === currentUser.id ? 'selected' : ''}>${escapeHtml(u.name)}</option>`;
-        })
-        .join('');
+      const catalogOptions = PLACE_CATALOG.map(p => {
+        const cat = CATEGORY_META[p.category] || CATEGORY_META.landmark;
+        return `<option value="${p.id}" data-name="${escapeHtml(p.name)}" data-cat="${p.category}" data-addr="${escapeHtml(p.address)}" data-lat="${p.lat}" data-lng="${p.lng}" data-memo="${escapeHtml(p.memo)}">[${escapeHtml(p.region)}] ${cat.label} · ${escapeHtml(p.name)}</option>`;
+      }).join('');
 
       modalRoot.innerHTML = `
         <div class="fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this)closeModal()">
           <div class="bg-white w-full max-w-[460px] rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[90dvh] overflow-y-auto">
             <div class="flex items-center justify-between mb-4">
               <div>
-                <h3 class="text-base font-extrabold text-slate-900">직접 장소/일정 추가</h3>
-                <p class="text-xs text-slate-500">원하는 장소와 예상 비용, 메모를 입력해 추가하세요.</p>
+                <h3 class="text-base font-extrabold text-slate-900">직접 일정 추가</h3>
+                <p class="text-xs text-slate-500">장소를 함께 검색하거나 직접 입력해 일정에 추가하세요.</p>
               </div>
               <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
             </div>
 
             <form onsubmit="submitCustomPlace(event)" class="space-y-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">등록된 장소 함께 찾기</label>
+                <select id="custom-place-preset" onchange="applyPresetPlaceToCustomForm()" class="w-full px-3 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50/50 text-xs font-semibold text-slate-800">
+                  <option value="">-- 직접 입력하거나 장소 선택 --</option>
+                  ${catalogOptions}
+                </select>
+              </div>
+
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
                   <label class="block text-xs font-bold text-slate-700 mb-1">일차 선택</label>
@@ -1187,36 +635,30 @@
                     <option value="restaurant">맛집</option>
                     <option value="cafe">카페</option>
                     <option value="stay">숙소</option>
-                    <option value="transport">이동/거점</option>
+                    <option value="transport">이동/거점 (랜드마크)</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">장소 이름</label>
-                <input id="custom-place-name" type="text" required placeholder="예: 협제 해수욕장 산책" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+                <input id="custom-place-name" type="text" required placeholder="장소 이름을 입력하거나 위에서 선택하세요" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
               </div>
 
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
                   <label class="block text-xs font-bold text-slate-700 mb-1">방문 시간</label>
-                  <input id="custom-place-time" type="time" value="14:00" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+                  <input id="custom-place-time" type="time" value="10:00" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
                 </div>
                 <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">예상 비용 (원)</label>
-                  <input id="custom-place-cost" type="number" min="0" step="1000" value="20000" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+                  <label class="block text-xs font-bold text-slate-700 mb-1">메모</label>
+                  <input id="custom-place-memo" type="text" placeholder="간단한 메모 입력" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
                 </div>
               </div>
 
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">결제/선결제자</label>
-                <select id="custom-place-payer" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">${payerOptions}</select>
-              </div>
-
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">메모</label>
-                <input id="custom-place-memo" type="text" placeholder="주차 팁, 예약 여부 등" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
-              </div>
+              <input id="custom-place-lat" type="hidden" value="" />
+              <input id="custom-place-lng" type="hidden" value="" />
+              <input id="custom-place-addr" type="hidden" value="" />
 
               <div class="pt-2 flex gap-2">
                 <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">취소</button>
@@ -1228,6 +670,27 @@
       `;
     }
 
+    function applyPresetPlaceToCustomForm() {
+      const sel = document.getElementById('custom-place-preset');
+      if (!sel) return;
+      const opt = sel.options[sel.selectedIndex];
+      if (!opt || !opt.value) return;
+
+      const nameEl = document.getElementById('custom-place-name');
+      const catEl = document.getElementById('custom-place-cat');
+      const memoEl = document.getElementById('custom-place-memo');
+      const latEl = document.getElementById('custom-place-lat');
+      const lngEl = document.getElementById('custom-place-lng');
+      const addrEl = document.getElementById('custom-place-addr');
+
+      if (nameEl) nameEl.value = opt.getAttribute('data-name') || '';
+      if (catEl) catEl.value = opt.getAttribute('data-cat') || 'landmark';
+      if (memoEl && !memoEl.value) memoEl.value = opt.getAttribute('data-memo') || '';
+      if (latEl) latEl.value = opt.getAttribute('data-lat') || '';
+      if (lngEl) lngEl.value = opt.getAttribute('data-lng') || '';
+      if (addrEl) addrEl.value = opt.getAttribute('data-addr') || '';
+    }
+
     function submitCustomPlace(event) {
       event.preventDefault();
       const trip = getCurrentTrip();
@@ -1236,10 +699,11 @@
       const dayNumber = Number(document.getElementById('custom-place-day')?.value) || 1;
       const category = document.getElementById('custom-place-cat')?.value || 'landmark';
       const name = (document.getElementById('custom-place-name')?.value || '').trim();
-      const timeSlot = document.getElementById('custom-place-time')?.value || '14:00';
-      const cost = Number(document.getElementById('custom-place-cost')?.value) || 0;
-      const paidBy = document.getElementById('custom-place-payer')?.value || currentUser.id;
+      const timeSlot = document.getElementById('custom-place-time')?.value || '10:00';
       const memo = (document.getElementById('custom-place-memo')?.value || '').trim();
+      const presetLat = parseFloat(document.getElementById('custom-place-lat')?.value || '');
+      const presetLng = parseFloat(document.getElementById('custom-place-lng')?.value || '');
+      const presetAddr = (document.getElementById('custom-place-addr')?.value || '').trim();
 
       if (!name) {
         showToast('장소 이름을 입력해 주세요.', 'error');
@@ -1248,34 +712,38 @@
 
       const dayObj = trip.days.find(d => d.dayNumber === dayNumber) || trip.days[0];
       const existingCoords = getTripAllPlaces(trip);
-      const baseCoord = existingCoords[existingCoords.length - 1] || { lat: 33.4996, lng: 126.5312 };
-      const jitterLat = (Math.random() - 0.5) * 0.025;
-      const jitterLng = (Math.random() - 0.5) * 0.025;
+      const baseCoord = existingCoords[existingCoords.length - 1] || { lat: 35.8358, lng: 129.2116 };
+
+      const finalLat = !isNaN(presetLat)
+        ? presetLat
+        : Number((baseCoord.lat + (Math.random() - 0.5) * 0.02).toFixed(5));
+      const finalLng = !isNaN(presetLng)
+        ? presetLng
+        : Number((baseCoord.lng + (Math.random() - 0.5) * 0.02).toFixed(5));
+      const finalAddr = presetAddr || `${trip.destination} 일정 추가 장소`;
 
       const newPlace = {
         uid: 'pl_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
         placeId: 'custom_' + Date.now().toString(36),
         name,
         category,
-        address: `${trip.destination} 일정 추가 장소`,
-        lat: Number((baseCoord.lat + jitterLat).toFixed(5)),
-        lng: Number((baseCoord.lng + jitterLng).toFixed(5)),
+        address: finalAddr,
+        lat: finalLat,
+        lng: finalLng,
         timeSlot,
-        cost,
-        paidBy,
+        addedBy: currentNickname,
         memo,
-        votes: [currentUser.id],
+        votes: [],
         comments: []
       };
 
       dayObj.places.push(newPlace);
-      saveSharedData(sharedData);
+      saveTrips(trips);
       closeModal();
 
       appState.selectedDayNumber = dayObj.dayNumber;
       appState.selectedPlaceUid = newPlace.uid;
       appState.activeView = 'detail';
-      appState.detailTab = 'itinerary';
 
       showToast(`'${name}'이(가) ${dayObj.label}에 추가되었습니다.`, 'success');
       renderApp();
@@ -1302,20 +770,18 @@
         lat: catalogItem.lat,
         lng: catalogItem.lng,
         timeSlot: suggestedTime,
-        cost: catalogItem.cost,
-        paidBy: currentUser.id,
+        addedBy: currentNickname,
         memo: catalogItem.memo,
-        votes: [currentUser.id],
+        votes: [],
         comments: []
       };
 
       dayObj.places.push(newPlace);
-      saveSharedData(sharedData);
+      saveTrips(trips);
 
       appState.selectedDayNumber = dayObj.dayNumber;
       appState.selectedPlaceUid = newPlace.uid;
       appState.activeView = 'detail';
-      appState.detailTab = 'itinerary';
 
       showToast(`${dayObj.label}에 '${catalogItem.name}' 추가 완료!`, 'success');
       renderApp();
@@ -1335,7 +801,7 @@
       dayObj.places[idx] = dayObj.places[targetIdx];
       dayObj.places[targetIdx] = temp;
 
-      saveSharedData(sharedData);
+      saveTrips(trips);
       showToast('일정 순서가 변경되었습니다.');
       renderApp();
     }
@@ -1350,7 +816,7 @@
       if (appState.selectedPlaceUid === placeUid) {
         appState.selectedPlaceUid = dayObj.places[0]?.uid || null;
       }
-      saveSharedData(sharedData);
+      saveTrips(trips);
       showToast(target ? `'${target.name}' 일정이 삭제되었습니다.` : '일정이 삭제되었습니다.');
       renderApp();
     }
@@ -1363,29 +829,29 @@
       if (!place) return;
       if (!Array.isArray(place.votes)) place.votes = [];
 
-      const idx = place.votes.indexOf(currentUser.id);
+      const idx = place.votes.indexOf(currentNickname);
       if (idx >= 0) {
         place.votes.splice(idx, 1);
-        showToast('투표를 취소했습니다.');
+        showToast('찬성을 취소했습니다.');
       } else {
-        place.votes.push(currentUser.id);
-        showToast('이 장소에 찬성 투표했습니다!', 'success');
+        place.votes.push(currentNickname);
+        showToast('찬성했습니다!', 'success');
       }
-      saveSharedData(sharedData);
+      saveTrips(trips);
       renderApp();
     }
 
-    function updatePlaceCostAndPayer(dayNumber, placeUid, newCost, newPayerId) {
+    function updatePlaceMemo(dayNumber, placeUid, newMemo) {
       const trip = getCurrentTrip();
       if (!trip) return;
       const dayObj = trip.days.find(d => d.dayNumber === dayNumber);
       const place = dayObj?.places.find(p => p.uid === placeUid);
       if (!place) return;
 
-      place.cost = Math.max(0, Number(newCost) || 0);
-      if (newPayerId) place.paidBy = newPayerId;
-      saveSharedData(sharedData);
-      showToast('비용 및 결제자가 업데이트되었습니다.', 'success');
+      place.memo = (newMemo || '').trim();
+      place.addedBy = currentNickname;
+      saveTrips(trips);
+      showToast('메모가 저장되었습니다.', 'success');
       renderApp();
     }
 
@@ -1406,14 +872,14 @@
 
       place.comments.push({
         id: 'c_' + Date.now().toString(36),
-        authorId: currentUser.id,
+        author: currentNickname,
         text,
         createdAt: timeLabel
       });
 
-      saveSharedData(sharedData);
+      saveTrips(trips);
       if (input) input.value = '';
-      showToast('댓글이 등록되었습니다.', 'success');
+      showToast('메모가 등록되었습니다.', 'success');
       renderApp();
     }
 
@@ -1422,100 +888,10 @@
       if (modalRoot) modalRoot.innerHTML = '';
     }
 
-    function renderAuthScreen() {
-      const demoButtons = sharedData.users
-        .map(u => {
-          return `
-            <button type="button" onclick="handleQuickDemoLogin('${u.id}')" class="flex items-center gap-2 p-2.5 rounded-2xl border border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/40 transition text-left">
-              <span class="w-8 h-8 rounded-full text-white text-xs font-extrabold flex items-center justify-center shrink-0" style="background:${u.color}">${escapeHtml(u.badge)}</span>
-              <div class="min-w-0">
-                <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(u.name)}</div>
-                <div class="text-[10px] text-slate-400 truncate">원클릭 체험</div>
-              </div>
-            </button>
-          `;
-        })
-        .join('');
-
-      return `
-        <div class="flex-1 flex flex-col justify-between p-6 bg-gradient-to-b from-indigo-50/80 via-white to-white">
-          <div>
-            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 text-[11px] font-bold mb-4">
-              <span>✈️</span>
-              <span>공동 여행 플래너 · 실시간 협업</span>
-            </div>
-            <h1 class="text-2xl font-extrabold text-slate-900 leading-tight tracking-tight">
-              친구들과 함께 만드는<br/>우리만의 여행 지도 & 정산
-            </h1>
-            <p class="text-xs text-slate-500 mt-2 leading-relaxed">
-              일차별 동선과 지도 핀, 장소 투표·댓글, 그리고 인원별 정산 금액까지 한 곳에서 간편하게 맞춰보세요.
-            </p>
-
-            <div class="mt-5">
-              <div class="text-[11px] font-bold text-slate-500 mb-2">빠른 멤버 체험 (로그인 없이 바로 시작)</div>
-              <div class="grid grid-cols-2 gap-2">
-                ${demoButtons}
-              </div>
-            </div>
-
-            <div class="my-5 flex items-center gap-3">
-              <div class="h-px bg-slate-200 flex-1"></div>
-              <span class="text-[11px] font-semibold text-slate-400">또는 이메일 계정</span>
-              <div class="h-px bg-slate-200 flex-1"></div>
-            </div>
-
-            <div class="flex bg-slate-100 p-1 rounded-xl mb-4">
-              <button type="button" onclick="authMode='login'; renderApp();" class="flex-1 py-2 rounded-lg text-xs font-bold transition ${authMode === 'login' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500'}">로그인</button>
-              <button type="button" onclick="authMode='register'; renderApp();" class="flex-1 py-2 rounded-lg text-xs font-bold transition ${authMode === 'register' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500'}">회원가입</button>
-            </div>
-
-            <form onsubmit="handleAuthSubmit(event)" class="space-y-3">
-              ${
-                authMode === 'register'
-                  ? `<div>
-                      <label class="block text-xs font-bold text-slate-700 mb-1">이름</label>
-                      <input id="auth-name" type="text" placeholder="예: 박서준" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
-                    </div>`
-                  : ''
-              }
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">이메일</label>
-                <input id="auth-email" type="email" placeholder="minsu@trip.kr" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">비밀번호</label>
-                <input id="auth-password" type="password" placeholder="••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
-              </div>
-              <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-md shadow-indigo-200 transition">
-                ${authMode === 'register' ? '회원가입 후 시작하기' : '로그인하기'}
-              </button>
-            </form>
-          </div>
-
-          <div class="pt-6 text-center text-[11px] text-slate-400">
-            데이터는 브라우저 저장소와 연동되어 안전하게 유지됩니다.
-          </div>
-        </div>
-      `;
-    }
-
     function renderTripsScreen() {
-      const myTrips = sharedData.trips.filter(t => t.memberIds.includes(currentUser.id));
-      const otherTrips = sharedData.trips.filter(t => !t.memberIds.includes(currentUser.id));
-      const displayTrips = myTrips.length ? myTrips : sharedData.trips;
-
-      const tripCards = displayTrips
+      const tripCards = trips
         .map(trip => {
-          const totalCost = getTripTotalCost(trip);
           const placeCount = getTripAllPlaces(trip).length;
-          const memberAvatars = trip.memberIds
-            .slice(0, 4)
-            .map(id => {
-              const u = getUserById(id);
-              return `<span class="w-6 h-6 rounded-full text-[10px] font-bold text-white flex items-center justify-center ring-2 ring-white -ml-1.5 first:ml-0" style="background:${u.color}" title="${escapeHtml(u.name)}">${escapeHtml(u.badge)}</span>`;
-            })
-            .join('');
-
           return `
             <div onclick="openTripDetail('${trip.id}')" class="rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-sm hover:shadow-md hover:border-indigo-300 transition cursor-pointer">
               <div class="p-4 text-white" style="background:${trip.coverGradient}">
@@ -1527,96 +903,53 @@
               </div>
 
               <div class="p-4 flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <div class="flex items-center">${memberAvatars}</div>
-                  <span class="text-xs text-slate-500 font-medium">${trip.memberIds.length}명 참여 · ${placeCount}곳</span>
-                </div>
-                <div class="text-right">
-                  <div class="text-[10px] text-slate-400 font-semibold">총 경비</div>
-                  <div class="text-xs font-extrabold text-indigo-600">${formatWon(totalCost)}</div>
-                </div>
+                <span class="text-xs text-slate-600 font-semibold">${trip.days.length}일 일정 · 등록 장소 ${placeCount}곳</span>
+                <span class="text-xs font-extrabold text-indigo-600">일정 열기 →</span>
               </div>
             </div>
           `;
         })
         .join('');
 
-      const otherSection =
-        otherTrips.length > 0
-          ? `
-            <div class="mt-6">
-              <div class="text-xs font-bold text-slate-500 mb-2">공개 둘러보기 여행</div>
-              <div class="space-y-2">
-                ${otherTrips
-                  .map(
-                    t => `
-                  <div onclick="joinAndOpenTrip('${t.id}')" class="p-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 flex items-center justify-between cursor-pointer hover:bg-indigo-50/50">
-                    <div>
-                      <div class="text-xs font-bold text-slate-800">${escapeHtml(t.title)}</div>
-                      <div class="text-[11px] text-slate-500">${escapeHtml(t.destination)} · ${escapeHtml(t.startDate)}</div>
-                    </div>
-                    <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-indigo-600">참여하기</span>
-                  </div>
-                `
-                  )
-                  .join('')}
-              </div>
-            </div>
-          `
-          : '';
-
       return `
         <div class="flex-1 flex flex-col bg-slate-50/60">
           <header class="px-5 pt-5 pb-4 bg-white border-b border-slate-100 sticky top-0 z-20">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2.5">
-                <span class="w-9 h-9 rounded-full text-white text-xs font-extrabold flex items-center justify-center shadow-sm" style="background:${currentUser.color}">${escapeHtml(currentUser.badge)}</span>
+            <div class="flex items-center justify-between gap-2">
+              <button onclick="openNicknameModal()" class="flex items-center gap-2.5 text-left group">
+                <span class="w-9 h-9 rounded-full bg-indigo-600 text-white text-xs font-extrabold flex items-center justify-center shadow-sm">${escapeHtml(getInitials(currentNickname))}</span>
                 <div>
-                  <div class="text-[11px] text-slate-400 font-semibold">함께 떠나는 여행</div>
-                  <div class="text-sm font-extrabold text-slate-900">${escapeHtml(currentUser.name)}님</div>
+                  <div class="text-[11px] text-slate-400 font-semibold group-hover:text-indigo-600 transition">닉네임 설정 ✎</div>
+                  <div class="text-sm font-extrabold text-slate-900">${escapeHtml(currentNickname)}</div>
                 </div>
-              </div>
+              </button>
               <div class="flex items-center gap-1.5">
+                <button onclick="openNicknameModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">닉네임</button>
                 <button onclick="openCreateTripModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">+ 새 여행</button>
-                <button onclick="handleLogout()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition">로그아웃</button>
               </div>
             </div>
           </header>
 
           <main class="flex-1 p-5 space-y-3.5 overflow-y-auto">
             <div class="flex items-center justify-between">
-              <h2 class="text-sm font-extrabold text-slate-800">내 공동 여행 목록 (${displayTrips.length})</h2>
-              <span class="text-[11px] text-slate-400">카드를 눌러 일정 보기</span>
+              <h2 class="text-sm font-extrabold text-slate-800">여행 목록 (${trips.length})</h2>
+              <span class="text-[11px] text-slate-400">일정 카드를 선택하세요</span>
             </div>
             <div class="space-y-3.5">
               ${tripCards}
             </div>
-            ${otherSection}
           </main>
         </div>
       `;
     }
 
     function openTripDetail(tripId) {
-      const trip = sharedData.trips.find(t => t.id === tripId);
+      const trip = trips.find(t => t.id === tripId);
       if (!trip) return;
       appState.selectedTripId = trip.id;
       appState.selectedDayNumber = trip.days[0]?.dayNumber || 1;
       appState.selectedPlaceUid = trip.days[0]?.places[0]?.uid || null;
       appState.activeView = 'detail';
-      appState.detailTab = 'itinerary';
       renderApp();
-    }
-
-    function joinAndOpenTrip(tripId) {
-      const trip = sharedData.trips.find(t => t.id === tripId);
-      if (!trip) return;
-      if (!trip.memberIds.includes(currentUser.id)) {
-        trip.memberIds.push(currentUser.id);
-        saveSharedData(sharedData);
-        showToast(`'${trip.title}' 여행에 참여했습니다!`, 'success');
-      }
-      openTripDetail(tripId);
     }
 
     function renderTripDetailScreen() {
@@ -1624,17 +957,7 @@
       if (!trip) return renderTripsScreen();
 
       const currentDay = getCurrentDay(trip);
-      const totalCost = getTripTotalCost(trip);
-      const settlement = computeSettlement(trip);
-
-      const memberChips = trip.memberIds
-        .map(id => {
-          const u = getUserById(id);
-          return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-[11px] font-semibold text-slate-700">
-            <span class="w-2 h-2 rounded-full" style="background:${u.color}"></span>${escapeHtml(u.name)}
-          </span>`;
-        })
-        .join('');
+      const dayPlaces = currentDay?.places || [];
 
       const dayTabs = trip.days
         .map(d => {
@@ -1647,247 +970,95 @@
         })
         .join('');
 
-      let bodyHtml = '';
+      const placeCards = dayPlaces.length
+        ? dayPlaces
+            .map((place, idx) => {
+              const cat = CATEGORY_META[place.category] || CATEGORY_META.landmark;
+              const isSelected = appState.selectedPlaceUid === place.uid;
+              const votes = Array.isArray(place.votes) ? place.votes : [];
+              const hasVoted = votes.includes(currentNickname);
+              const comments = Array.isArray(place.comments) ? place.comments : [];
+              const recentActor = place.addedBy || currentNickname;
 
-      if (appState.detailTab === 'settlement') {
-        const balanceRows = settlement.balances
-          .map(b => {
-            const isPlus = b.diff > 0;
-            const isZero = b.diff === 0;
-            const statusText = isZero
-              ? '정산 완료'
-              : isPlus
-              ? `+${formatWon(b.diff)} 받을 금액`
-              : `-${formatWon(Math.abs(b.diff))} 보낼 금액`;
-            const statusColor = isZero ? 'text-slate-500' : isPlus ? 'text-emerald-600' : 'text-rose-600';
-
-            return `
-              <div class="p-3.5 rounded-2xl border border-slate-200 bg-white flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                  <span class="w-8 h-8 rounded-full text-white text-xs font-extrabold flex items-center justify-center" style="background:${b.user.color}">${escapeHtml(b.user.badge)}</span>
-                  <div>
-                    <div class="text-xs font-extrabold text-slate-800">${escapeHtml(b.user.name)}</div>
-                    <div class="text-[11px] text-slate-400">결제액 ${formatWon(b.paid)} · 1/N ${formatWon(b.shouldPay)}</div>
-                  </div>
-                </div>
-                <div class="text-xs font-extrabold ${statusColor}">${statusText}</div>
-              </div>
-            `;
-          })
-          .join('');
-
-        const transferCards =
-          settlement.transfers.length > 0
-            ? settlement.transfers
-                .map(
-                  tr => `
-              <div class="p-3 rounded-xl bg-indigo-50/80 border border-indigo-100 flex items-center justify-between">
-                <div class="text-xs font-bold text-slate-800">
-                  <span class="text-rose-600">${escapeHtml(tr.from.name)}</span>
-                  <span class="mx-1.5 text-slate-400">→</span>
-                  <span class="text-emerald-700">${escapeHtml(tr.to.name)}</span>
-                </div>
-                <span class="text-xs font-extrabold text-indigo-700">${formatWon(tr.amount)}</span>
-              </div>
-            `
-                )
-                .join('')
-            : `<div class="p-3 rounded-xl bg-slate-50 text-xs text-slate-500 text-center">추가로 주고받을 정산 금액이 없습니다.</div>`;
-
-        const expenseItems = [];
-        trip.days.forEach(d => {
-          d.places.forEach(p => {
-            expenseItems.push({ ...p, dayLabel: d.label, dayNumber: d.dayNumber });
-          });
-        });
-
-        const expenseListHtml = expenseItems.length
-          ? expenseItems
-              .map(item => {
-                const payer = getUserById(item.paidBy || trip.memberIds[0]);
-                const cat = CATEGORY_META[item.category] || CATEGORY_META.landmark;
-                return `
-                  <div class="p-3 rounded-2xl border border-slate-200 bg-white flex items-center justify-between gap-2">
-                    <div class="min-w-0">
-                      <div class="flex items-center gap-1.5">
-                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHtml(item.dayLabel)}</span>
-                        <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(item.name)}</span>
+              const commentsHtml = comments
+                .map(c => {
+                  const authorName = c.author || '여행자';
+                  return `
+                    <div class="flex items-start gap-2 text-xs bg-slate-50 p-2 rounded-xl">
+                      <span class="w-5 h-5 rounded-full bg-indigo-600 text-[9px] font-bold text-white flex items-center justify-center shrink-0 mt-0.5">${escapeHtml(getInitials(authorName))}</span>
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-1">
+                          <span class="font-bold text-slate-700 text-[11px]">${escapeHtml(authorName)}</span>
+                          <span class="text-[10px] text-slate-400">${escapeHtml(c.createdAt || '')}</span>
+                        </div>
+                        <p class="text-slate-600 text-xs mt-0.5 break-words">${escapeHtml(c.text)}</p>
                       </div>
-                      <div class="text-[11px] text-slate-400 mt-0.5">${cat.icon} ${cat.label} · 결제자: <strong class="text-slate-600">${escapeHtml(payer.name)}</strong></div>
                     </div>
-                    <div class="text-xs font-extrabold text-slate-900 shrink-0">${formatWon(item.cost)}</div>
+                  `;
+                })
+                .join('');
+
+              return `
+                <div id="place-card-${place.uid}" onclick="focusPlaceOnMap('${place.uid}')" class="p-3.5 rounded-2xl border transition cursor-pointer ${
+                  isSelected ? 'border-indigo-500 bg-indigo-50/30 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300'
+                }">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-start gap-2.5 min-w-0">
+                      <span class="w-6 h-6 rounded-full text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5" style="background:${cat.color}">${idx + 1}</span>
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span class="text-[11px] font-bold text-indigo-600">${escapeHtml(place.timeSlot || '시간 미정')}</span>
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:${cat.bg};color:${cat.text}">${cat.icon} ${cat.label}</span>
+                        </div>
+                        <h4 class="text-sm font-extrabold text-slate-900 mt-0.5 truncate">${escapeHtml(place.name)}</h4>
+                        <p class="text-[11px] text-slate-400 truncate">${escapeHtml(place.address || '')}</p>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                      <button onclick="movePlaceInDay(${currentDay.dayNumber}, '${place.uid}', -1)" ${idx === 0 ? 'disabled' : ''} class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold disabled:opacity-30" title="위로">↑</button>
+                      <button onclick="movePlaceInDay(${currentDay.dayNumber}, '${place.uid}', 1)" ${idx === dayPlaces.length - 1 ? 'disabled' : ''} class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold disabled:opacity-30" title="아래로">↓</button>
+                      <button onclick="removePlaceFromDay(${currentDay.dayNumber}, '${place.uid}')" class="w-6 h-6 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold hover:bg-rose-100" title="삭제">✕</button>
+                    </div>
                   </div>
-                `;
-              })
-              .join('')
-          : `<div class="p-6 rounded-2xl border border-dashed border-slate-200 text-center text-xs text-slate-400">등록된 지출 내역이 없습니다.</div>`;
 
-        bodyHtml = `
-          <div class="p-4 space-y-4 pb-24">
-            <div class="p-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-sm">
-              <div class="flex items-center justify-between">
-                <div>
-                  <div class="text-[11px] text-indigo-100 font-semibold">전체 여행 지출 합계</div>
-                  <div class="text-xl font-extrabold mt-0.5">${formatWon(settlement.totalCost)}</div>
+                  <div class="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap" onclick="event.stopPropagation()">
+                    <button onclick="toggleVotePlace(${currentDay.dayNumber}, '${place.uid}')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition ${
+                      hasVoted ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }">👍 찬성 ${votes.length}</button>
+                    <span class="text-[11px] font-semibold text-slate-500">최근 추가: <strong class="text-slate-700">${escapeHtml(recentActor)}</strong></span>
+                  </div>
+
+                  <div class="mt-2.5 pt-2.5 border-t border-slate-100" onclick="event.stopPropagation()">
+                    <label class="block text-[10px] font-bold text-slate-400 mb-1">메모</label>
+                    <div class="flex gap-1.5">
+                      <input id="memo-input-${place.uid}" type="text" value="${escapeHtml(place.memo || '')}" placeholder="장소 메모를 입력하세요" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-indigo-500" />
+                      <button onclick="updatePlaceMemo(${currentDay.dayNumber}, '${place.uid}', document.getElementById('memo-input-${place.uid}').value)" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-bold shrink-0">저장</button>
+                    </div>
+                  </div>
+
+                  <div class="mt-2.5 pt-2.5 border-t border-slate-100 space-y-2" onclick="event.stopPropagation()">
+                    ${commentsHtml ? `<div class="space-y-1.5">${commentsHtml}</div>` : ''}
+                    <form onsubmit="addPlaceComment(event, ${currentDay.dayNumber}, '${place.uid}')" class="flex gap-1.5">
+                      <input id="comment-input-${place.uid}" type="text" placeholder="메모 남기기..." class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-indigo-500" />
+                      <button type="submit" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold shrink-0">등록</button>
+                    </form>
+                  </div>
                 </div>
-                <div class="text-right">
-                  <div class="text-[11px] text-indigo-100 font-semibold">1인당 평균 (${trip.memberIds.length}명)</div>
-                  <div class="text-base font-extrabold mt-0.5">${formatWon(settlement.perPerson)}</div>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <h3 class="text-xs font-extrabold text-slate-700 mb-2">송금 안내 (최소 이체 계산)</h3>
-              <div class="space-y-2">${transferCards}</div>
-            </div>
-
-            <div>
-              <h3 class="text-xs font-extrabold text-slate-700 mb-2">멤버별 정산 현황</h3>
-              <div class="space-y-2">${balanceRows}</div>
-            </div>
-
-            <div>
-              <h3 class="text-xs font-extrabold text-slate-700 mb-2">항목별 지출 내역</h3>
-              <div class="space-y-2">${expenseListHtml}</div>
+              `;
+            })
+            .join('')
+        : `
+          <div class="p-7 rounded-2xl border border-dashed border-slate-300 bg-white text-center">
+            <div class="text-2xl mb-1.5">🗺️</div>
+            <div class="text-xs font-bold text-slate-700">${escapeHtml(currentDay?.label || '이 날')}에 등록된 일정이 없어요.</div>
+            <p class="text-[11px] text-slate-400 mt-1">장소 검색 또는 직접 추가로 일정을 넣어보세요.</p>
+            <div class="mt-3 flex items-center justify-center gap-2">
+              <button onclick="openPlaceSearchScreen(${currentDay?.dayNumber || 1})" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ 장소 검색</button>
+              <button onclick="openAddCustomPlaceModal(${currentDay?.dayNumber || 1})" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">+ 직접 추가</button>
             </div>
           </div>
         `;
-      } else {
-        const dayPlaces = currentDay?.places || [];
-        const placeCards = dayPlaces.length
-          ? dayPlaces
-              .map((place, idx) => {
-                const cat = CATEGORY_META[place.category] || CATEGORY_META.landmark;
-                const payer = getUserById(place.paidBy || trip.memberIds[0]);
-                const isSelected = appState.selectedPlaceUid === place.uid;
-                const votes = Array.isArray(place.votes) ? place.votes : [];
-                const hasVoted = votes.includes(currentUser.id);
-                const comments = Array.isArray(place.comments) ? place.comments : [];
-
-                const payerSelectOptions = trip.memberIds
-                  .map(id => {
-                    const u = getUserById(id);
-                    return `<option value="${u.id}" ${(place.paidBy || trip.memberIds[0]) === u.id ? 'selected' : ''}>${escapeHtml(u.name)}</option>`;
-                  })
-                  .join('');
-
-                const commentsHtml = comments
-                  .map(c => {
-                    const author = getUserById(c.authorId);
-                    return `
-                      <div class="flex items-start gap-2 text-xs bg-slate-50 p-2 rounded-xl">
-                        <span class="w-5 h-5 rounded-full text-[9px] font-bold text-white flex items-center justify-center shrink-0 mt-0.5" style="background:${author.color}">${escapeHtml(author.badge)}</span>
-                        <div class="min-w-0 flex-1">
-                          <div class="flex items-center justify-between gap-1">
-                            <span class="font-bold text-slate-700 text-[11px]">${escapeHtml(author.name)}</span>
-                            <span class="text-[10px] text-slate-400">${escapeHtml(c.createdAt || '')}</span>
-                          </div>
-                          <p class="text-slate-600 text-xs mt-0.5 break-words">${escapeHtml(c.text)}</p>
-                        </div>
-                      </div>
-                    `;
-                  })
-                  .join('');
-
-                return `
-                  <div id="place-card-${place.uid}" onclick="focusPlaceOnMap('${place.uid}')" class="p-3.5 rounded-2xl border transition cursor-pointer ${
-                    isSelected ? 'border-indigo-500 bg-indigo-50/30 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300'
-                  }">
-                    <div class="flex items-start justify-between gap-2">
-                      <div class="flex items-start gap-2.5 min-w-0">
-                        <span class="w-6 h-6 rounded-full text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5" style="background:${cat.color}">${idx + 1}</span>
-                        <div class="min-w-0">
-                          <div class="flex items-center gap-1.5 flex-wrap">
-                            <span class="text-[11px] font-bold text-indigo-600">${escapeHtml(place.timeSlot || '시간 미정')}</span>
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:${cat.bg};color:${cat.text}">${cat.icon} ${cat.label}</span>
-                          </div>
-                          <h4 class="text-sm font-extrabold text-slate-900 mt-0.5 truncate">${escapeHtml(place.name)}</h4>
-                          <p class="text-[11px] text-slate-400 truncate">${escapeHtml(place.address || '')}</p>
-                        </div>
-                      </div>
-
-                      <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
-                        <button onclick="movePlaceInDay(${currentDay.dayNumber}, '${place.uid}', -1)" ${idx === 0 ? 'disabled' : ''} class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold disabled:opacity-30" title="위로">↑</button>
-                        <button onclick="movePlaceInDay(${currentDay.dayNumber}, '${place.uid}', 1)" ${idx === dayPlaces.length - 1 ? 'disabled' : ''} class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold disabled:opacity-30" title="아래로">↓</button>
-                        <button onclick="removePlaceFromDay(${currentDay.dayNumber}, '${place.uid}')" class="w-6 h-6 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold hover:bg-rose-100" title="삭제">✕</button>
-                      </div>
-                    </div>
-
-                    ${place.memo ? `<p class="mt-2 text-xs text-slate-600 bg-slate-50/90 px-3 py-2 rounded-xl">${escapeHtml(place.memo)}</p>` : ''}
-
-                    <div class="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap" onclick="event.stopPropagation()">
-                      <div class="flex items-center gap-1.5">
-                        <button onclick="toggleVotePlace(${currentDay.dayNumber}, '${place.uid}')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition ${
-                          hasVoted ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                        }">👍 찬성 ${votes.length}</button>
-                        <span class="text-[11px] text-slate-500">결제: <strong>${escapeHtml(payer.name)}</strong></span>
-                      </div>
-                      <div class="text-xs font-extrabold text-slate-800">${formatWon(place.cost)}</div>
-                    </div>
-
-                    <div class="mt-2.5 pt-2.5 border-t border-slate-100 grid grid-cols-2 gap-2" onclick="event.stopPropagation()">
-                      <div>
-                        <label class="block text-[10px] font-bold text-slate-400 mb-0.5">비용 수정 (원)</label>
-                        <input id="cost-input-${place.uid}" type="number" min="0" step="1000" value="${Number(place.cost) || 0}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold" />
-                      </div>
-                      <div>
-                        <label class="block text-[10px] font-bold text-slate-400 mb-0.5">결제자 변경</label>
-                        <div class="flex gap-1">
-                          <select id="payer-select-${place.uid}" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white">${payerSelectOptions}</select>
-                          <button onclick="updatePlaceCostAndPayer(${currentDay.dayNumber}, '${place.uid}', document.getElementById('cost-input-${place.uid}').value, document.getElementById('payer-select-${place.uid}').value)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-white text-[11px] font-bold shrink-0">저장</button>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class="mt-2.5 pt-2.5 border-t border-slate-100 space-y-2" onclick="event.stopPropagation()">
-                      ${commentsHtml ? `<div class="space-y-1.5">${commentsHtml}</div>` : ''}
-                      <form onsubmit="addPlaceComment(event, ${currentDay.dayNumber}, '${place.uid}')" class="flex gap-1.5">
-                        <input id="comment-input-${place.uid}" type="text" placeholder="동행 메모나 의견 남기기..." class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-indigo-500" />
-                        <button type="submit" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold shrink-0">등록</button>
-                      </form>
-                    </div>
-                  </div>
-                `;
-              })
-              .join('')
-          : `
-            <div class="p-7 rounded-2xl border border-dashed border-slate-300 bg-white text-center">
-              <div class="text-2xl mb-1.5">🗺️</div>
-              <div class="text-xs font-bold text-slate-700">${escapeHtml(currentDay?.label || '이 날')}에 아직 등록된 장소가 없어요.</div>
-              <p class="text-[11px] text-slate-400 mt-1">추천 장소 검색에서 골라 담거나 직접 추가해 보세요.</p>
-              <div class="mt-3 flex items-center justify-center gap-2">
-                <button onclick="openPlaceSearchScreen(${currentDay?.dayNumber || 1})" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">장소 검색하기</button>
-                <button onclick="openAddCustomPlaceModal(${currentDay?.dayNumber || 1})" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">직접 추가</button>
-              </div>
-            </div>
-          `;
-
-        bodyHtml = `
-          <div class="p-4 space-y-3 pb-24">
-            <div class="px-1">
-              <div id="detail-map-canvas" class="w-full h-56 rounded-2xl border border-slate-200 shadow-sm overflow-hidden bg-slate-100"></div>
-              <div class="map-links">
-                <span>📍 ${escapeHtml(currentDay?.label || '1일차')} 동선 핀 ${dayPlaces.length}곳</span>
-                <span>·</span>
-                <span>일차 합계: ${formatWon(dayPlaces.reduce((s, p) => s + (Number(p.cost) || 0), 0))}</span>
-              </div>
-            </div>
-
-            <div class="flex items-center justify-between">
-              <h3 class="text-xs font-extrabold text-slate-800">${escapeHtml(currentDay?.label || '1일차')} 세부 일정 (${dayPlaces.length})</h3>
-              <div class="flex items-center gap-1.5">
-                <button onclick="openAddCustomPlaceModal(${currentDay?.dayNumber || 1})" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">+ 직접 추가</button>
-                <button onclick="openPlaceSearchScreen(${currentDay?.dayNumber || 1})" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">+ 장소 검색</button>
-              </div>
-            </div>
-
-            <div class="space-y-3">
-              ${placeCards}
-            </div>
-          </div>
-        `;
-      }
 
       return `
         <div class="flex-1 flex flex-col bg-slate-50/50">
@@ -1899,45 +1070,41 @@
                   <span>목록</span>
                 </button>
                 <div class="flex items-center gap-1.5">
-                  <button onclick="openInviteMemberModal()" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold">멤버 (${trip.memberIds.length})</button>
-                  <button onclick="openPlaceSearchScreen(${currentDay?.dayNumber || 1})" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">장소 추가</button>
+                  <button onclick="openNicknameModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">${escapeHtml(currentNickname)}</button>
+                  <button onclick="openPlaceSearchScreen(${currentDay?.dayNumber || 1})" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">+ 장소 검색</button>
                 </div>
               </div>
 
-              <div class="mt-2.5 flex items-end justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="text-[11px] font-bold text-indigo-600">${escapeHtml(trip.destination)} · ${escapeHtml(trip.startDate)} ~ ${escapeHtml(trip.endDate)}</div>
-                  <h2 class="text-base font-extrabold text-slate-900 truncate">${escapeHtml(trip.title)}</h2>
-                </div>
-                <div class="text-right shrink-0">
-                  <div class="text-[10px] text-slate-400 font-semibold">총 경비</div>
-                  <div class="text-xs font-extrabold text-slate-900">${formatWon(totalCost)}</div>
-                </div>
-              </div>
-
-              <div class="mt-2 flex items-center gap-1.5 flex-wrap">
-                ${memberChips}
+              <div class="mt-2.5">
+                <div class="text-[11px] font-bold text-indigo-600">${escapeHtml(trip.destination)} · ${escapeHtml(trip.startDate)} ~ ${escapeHtml(trip.endDate)}</div>
+                <h2 class="text-base font-extrabold text-slate-900 truncate">${escapeHtml(trip.title)}</h2>
               </div>
             </div>
 
-            <div class="px-4 pb-2.5 flex items-center gap-2">
-              <button onclick="setDetailTab('itinerary')" class="flex-1 py-2 rounded-xl text-xs font-extrabold transition ${
-                appState.detailTab === 'itinerary' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
-              }">🗺️ 일정 & 지도</button>
-              <button onclick="setDetailTab('settlement')" class="flex-1 py-2 rounded-xl text-xs font-extrabold transition ${
-                appState.detailTab === 'settlement' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
-              }">💳 정산 (${formatWon(totalCost)})</button>
-            </div>
-
-            ${
-              appState.detailTab === 'itinerary'
-                ? `<div class="px-4 pb-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">${dayTabs}</div>`
-                : ''
-            }
+            <div class="px-4 pb-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">${dayTabs}</div>
           </header>
 
           <main class="flex-1 overflow-y-auto">
-            ${bodyHtml}
+            <div class="p-4 space-y-3 pb-24">
+              <div class="px-1">
+                <div id="detail-map-canvas" class="w-full h-56 rounded-2xl border border-slate-200 shadow-sm overflow-hidden bg-slate-100"></div>
+                <div class="map-links">
+                  <span>📍 ${escapeHtml(currentDay?.label || '1일차')} 동선 핀 ${dayPlaces.length}곳</span>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-extrabold text-slate-800">${escapeHtml(currentDay?.label || '1일차')} 세부 일정 (${dayPlaces.length})</h3>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="openAddCustomPlaceModal(${currentDay?.dayNumber || 1})" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">+ 직접 추가</button>
+                  <button onclick="openPlaceSearchScreen(${currentDay?.dayNumber || 1})" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">+ 장소 검색</button>
+                </div>
+              </div>
+
+              <div class="space-y-3">
+                ${placeCards}
+              </div>
+            </div>
           </main>
         </div>
       `;
@@ -1945,11 +1112,6 @@
 
     function backToTripsList() {
       appState.activeView = 'trips';
-      renderApp();
-    }
-
-    function setDetailTab(tab) {
-      appState.detailTab = tab;
       renderApp();
     }
 
@@ -1976,7 +1138,7 @@
     }
 
     function renderDetailMap(forceReset = true) {
-      if (appState.activeView !== 'detail' || appState.detailTab !== 'itinerary') return;
+      if (appState.activeView !== 'detail') return;
       const container = document.getElementById('detail-map-canvas');
       if (!container || typeof L === 'undefined') return;
 
@@ -1990,7 +1152,7 @@
 
       let map = leafletMaps.get('detail-map-canvas');
       if (!map) {
-        const first = places[0] || { lat: 33.4996, lng: 126.5312 };
+        const first = places[0] || { lat: 35.8358, lng: 129.2116 };
         map = L.map('detail-map-canvas', { zoomControl: true, attributionControl: true }).setView([first.lat, first.lng], 11);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 19,
@@ -2018,7 +1180,7 @@
         });
 
         const marker = L.marker([p.lat, p.lng], { icon }).addTo(map);
-        marker.bindPopup(`<strong>${idx + 1}. ${escapeHtml(p.name)}</strong><br/><span style="font-size:11px">${escapeHtml(p.timeSlot || '')} · ${formatWon(p.cost)}</span>`);
+        marker.bindPopup(`<strong>${idx + 1}. ${escapeHtml(p.name)}</strong><br/><span style="font-size:11px">${escapeHtml(p.timeSlot || '')}</span>`);
         marker.on('click', () => {
           appState.selectedPlaceUid = p.uid;
           const card = document.getElementById(`place-card-${p.uid}`);
@@ -2068,6 +1230,56 @@
       });
     }
 
+    function syncSearchResultsDom() {
+      const listContainer = document.getElementById('search-results-list');
+      const countEl = document.getElementById('search-results-count');
+      const selectedEl = document.getElementById('search-selected-label');
+      if (!listContainer) return;
+
+      const filtered = getFilteredCatalog();
+      const selectedItem =
+        filtered.find(p => p.id === appState.searchSelectedPlaceId) || filtered[0] || null;
+
+      if (countEl) countEl.textContent = `검색 결과 ${filtered.length}곳`;
+      if (selectedEl) {
+        selectedEl.textContent = selectedItem ? `· 선택: ${selectedItem.name}` : '';
+      }
+
+      listContainer.innerHTML = filtered.length
+        ? filtered
+            .map(item => {
+              const cat = CATEGORY_META[item.category] || CATEGORY_META.landmark;
+              const isSelected = selectedItem && selectedItem.id === item.id;
+              return `
+                <div onclick="selectSearchPlace('${item.id}')" class="p-3.5 rounded-2xl border transition cursor-pointer ${
+                  isSelected ? 'border-indigo-500 bg-indigo-50/40' : 'border-slate-200 bg-white hover:border-slate-300'
+                }">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:${cat.bg};color:${cat.text}">${cat.icon} ${cat.label}</span>
+                        <span class="text-[11px] font-bold text-slate-500">${escapeHtml(item.region)}</span>
+                      </div>
+                      <h4 class="text-sm font-extrabold text-slate-900 mt-1">${escapeHtml(item.name)}</h4>
+                      <p class="text-[11px] text-slate-400 truncate">${escapeHtml(item.address)}</p>
+                    </div>
+                    <div class="shrink-0">
+                      <button onclick="event.stopPropagation(); addCatalogPlaceToDay('${item.id}', appState.searchTargetDay)" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm">+ 추가</button>
+                    </div>
+                  </div>
+                  ${item.memo ? `<p class="mt-2 text-xs text-slate-600 bg-slate-50 px-2.5 py-1.5 rounded-xl">${escapeHtml(item.memo)}</p>` : ''}
+                </div>
+              `;
+            })
+            .join('')
+        : `
+          <div class="p-7 rounded-2xl border border-dashed border-slate-300 bg-white text-center">
+            <div class="text-xs font-bold text-slate-700">검색 조건에 맞는 장소가 없습니다.</div>
+            <button onclick="resetSearchFilters()" class="mt-2.5 px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">필터 초기화</button>
+          </div>
+        `;
+    }
+
     function renderPlaceSearchScreen() {
       const trip = getCurrentTrip();
       const filtered = getFilteredCatalog();
@@ -2095,7 +1307,7 @@
         { key: 'restaurant', label: '🍽️ 맛집' },
         { key: 'cafe', label: '☕ 카페' },
         { key: 'stay', label: '🏨 숙소' },
-        { key: 'transport', label: '🚆 이동' }
+        { key: 'transport', label: '🚆 이동/거점' }
       ];
 
       const catButtons = categories
@@ -2106,42 +1318,6 @@
           }">${c.label}</button>`;
         })
         .join('');
-
-      const resultCards = filtered.length
-        ? filtered
-            .map(item => {
-              const cat = CATEGORY_META[item.category] || CATEGORY_META.landmark;
-              const isSelected = selectedItem && selectedItem.id === item.id;
-              return `
-                <div onclick="selectSearchPlace('${item.id}')" class="p-3.5 rounded-2xl border transition cursor-pointer ${
-                  isSelected ? 'border-indigo-500 bg-indigo-50/40' : 'border-slate-200 bg-white hover:border-slate-300'
-                }">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0">
-                      <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:${cat.bg};color:${cat.text}">${cat.icon} ${cat.label}</span>
-                        <span class="text-[11px] font-bold text-slate-500">${escapeHtml(item.region)}</span>
-                        <span class="text-[11px] font-bold text-amber-500">★ ${item.rating}</span>
-                      </div>
-                      <h4 class="text-sm font-extrabold text-slate-900 mt-1">${escapeHtml(item.name)}</h4>
-                      <p class="text-[11px] text-slate-400 truncate">${escapeHtml(item.address)}</p>
-                    </div>
-                    <div class="text-right shrink-0">
-                      <div class="text-xs font-extrabold text-slate-800">${formatWon(item.cost)}</div>
-                      <button onclick="event.stopPropagation(); addCatalogPlaceToDay('${item.id}', appState.searchTargetDay)" class="mt-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm">+ 추가</button>
-                    </div>
-                  </div>
-                  ${item.memo ? `<p class="mt-2 text-xs text-slate-600 bg-slate-50 px-2.5 py-1.5 rounded-xl">${escapeHtml(item.memo)}</p>` : ''}
-                </div>
-              `;
-            })
-            .join('')
-        : `
-          <div class="p-7 rounded-2xl border border-dashed border-slate-300 bg-white text-center">
-            <div class="text-xs font-bold text-slate-700">검색 조건에 맞는 장소가 없습니다.</div>
-            <button onclick="resetSearchFilters()" class="mt-2.5 px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">필터 초기화</button>
-          </div>
-        `;
 
       return `
         <div class="flex-1 flex flex-col bg-slate-50/60">
@@ -2157,7 +1333,7 @@
             </div>
 
             <div>
-              <input id="place-search-input" type="text" value="${escapeHtml(appState.searchQuery)}" oninput="handleSearchInput(this.value)" placeholder="장소명, 지역, 맛집·카페 키워드 검색..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
+              <input id="place-search-input" type="text" value="${escapeHtml(appState.searchQuery)}" oninput="handleSearchInput(event)" placeholder="장소명, 지역, 랜드마크 키워드 검색..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
             </div>
 
             <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -2173,14 +1349,12 @@
             <div>
               <div id="search-map-canvas" class="w-full h-48 rounded-2xl border border-slate-200 shadow-sm overflow-hidden bg-slate-100"></div>
               <div class="map-links">
-                <span>🔍 검색 결과 ${filtered.length}곳</span>
-                ${selectedItem ? `<span>·</span><span>선택: ${escapeHtml(selectedItem.name)}</span>` : ''}
+                <span id="search-results-count">🔍 검색 결과 ${filtered.length}곳</span>
+                <span id="search-selected-label">${selectedItem ? `· 선택: ${escapeHtml(selectedItem.name)}` : ''}</span>
               </div>
             </div>
 
-            <div class="space-y-2.5">
-              ${resultCards}
-            </div>
+            <div id="search-results-list" class="space-y-2.5"></div>
           </main>
         </div>
       `;
@@ -2188,18 +1362,24 @@
 
     function returnToDetailFromSearch() {
       appState.activeView = 'detail';
-      appState.detailTab = 'itinerary';
       renderApp();
     }
 
-    function handleSearchInput(val) {
-      appState.searchQuery = val;
-      renderApp({ preserveSearchFocus: true, forceMapReset: false });
+    function handleSearchInput(event) {
+      if (event && event.isComposing) {
+        appState.searchQuery = event.target?.value || '';
+        return;
+      }
+      appState.searchQuery = event?.target?.value ?? '';
+      syncSearchResultsDom();
+      renderSearchMap(false);
     }
 
     function setSearchRegion(region) {
       appState.searchRegion = region;
       appState.searchSelectedPlaceId = null;
+      syncSearchResultsDom();
+      renderSearchMap(true);
       renderApp({ preserveSearchFocus: true, forceMapReset: true });
     }
 
@@ -2214,7 +1394,10 @@
       appState.searchRegion = 'all';
       appState.searchCategory = 'all';
       appState.searchSelectedPlaceId = null;
-      renderApp({ preserveSearchFocus: false, forceMapReset: true });
+      const inp = document.getElementById('place-search-input');
+      if (inp) inp.value = '';
+      syncSearchResultsDom();
+      renderSearchMap(true);
     }
 
     function selectSearchPlace(placeId) {
@@ -2226,7 +1409,8 @@
           map.setView([item.lat, item.lng], 13, { animate: true });
         } catch (e) {}
       }
-      renderApp({ preserveSearchFocus: false, forceMapReset: false });
+      syncSearchResultsDom();
+      renderSearchMap(false);
     }
 
     function renderSearchMap(forceReset = true) {
@@ -2241,7 +1425,7 @@
 
       let map = leafletMaps.get('search-map-canvas');
       if (!map) {
-        const first = filtered[0] || { lat: 36.2, lng: 127.8 };
+        const first = filtered[0] || { lat: 35.8358, lng: 129.2116 };
         map = L.map('search-map-canvas', { zoomControl: true, attributionControl: true }).setView([first.lat, first.lng], filtered.length ? 10 : 7);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 19,
@@ -2268,10 +1452,11 @@
         });
 
         const marker = L.marker([item.lat, item.lng], { icon }).addTo(map);
-        marker.bindPopup(`<strong>${escapeHtml(item.name)}</strong><br/><span style="font-size:11px">${escapeHtml(item.region)} · ${formatWon(item.cost)}</span>`);
+        marker.bindPopup(`<strong>${escapeHtml(item.name)}</strong><br/><span style="font-size:11px">${escapeHtml(item.region)}</span>`);
         marker.on('click', () => {
           appState.searchSelectedPlaceId = item.id;
-          renderApp({ preserveSearchFocus: false, forceMapReset: false });
+          syncSearchResultsDom();
+          renderSearchMap(false);
         });
         latLngs.push([item.lat, item.lng]);
       });
@@ -2293,23 +1478,6 @@
       const appEl = document.getElementById('app');
       if (!appEl) return;
 
-      if (isBootstrapping) {
-        disposeMaps([]);
-        appEl.innerHTML = `
-          <div class="flex-1 flex flex-col items-center justify-center p-6 text-center">
-            <div class="w-9 h-9 rounded-full border-4 border-indigo-200 border-t-indigo-600 animate-spin mb-3"></div>
-            <div class="text-sm font-bold text-slate-700">여행 플래너를 불러오는 중...</div>
-          </div>
-        `;
-        return;
-      }
-
-      if (!currentUser) {
-        disposeMaps([]);
-        appEl.innerHTML = renderAuthScreen();
-        return;
-      }
-
       const prevSearchInput = document.getElementById('place-search-input');
       const prevCursor =
         options.preserveSearchFocus && prevSearchInput && document.activeElement === prevSearchInput
@@ -2317,17 +1485,13 @@
           : null;
 
       if (appState.activeView === 'detail') {
-        if (appState.detailTab === 'itinerary') {
-          disposeMaps(['detail-map-canvas']);
-          appEl.innerHTML = renderTripDetailScreen();
-          renderDetailMap(Boolean(options.forceMapReset));
-        } else {
-          disposeMaps([]);
-          appEl.innerHTML = renderTripDetailScreen();
-        }
+        disposeMaps(['detail-map-canvas']);
+        appEl.innerHTML = renderTripDetailScreen();
+        renderDetailMap(Boolean(options.forceMapReset));
       } else if (appState.activeView === 'search') {
         disposeMaps(['search-map-canvas']);
         appEl.innerHTML = renderPlaceSearchScreen();
+        syncSearchResultsDom();
         renderSearchMap(Boolean(options.forceMapReset));
         if (options.preserveSearchFocus && prevCursor !== null) {
           const nextInput = document.getElementById('place-search-input');
@@ -2343,7 +1507,6 @@
     }
 
     window.addEventListener('resize', () => {
-      if (!currentUser) return;
       if (appState.activeView === 'detail') {
         const m = leafletMaps.get('detail-map-canvas');
         if (m) m.invalidateSize();
@@ -2356,8 +1519,27 @@
     });
 
     window.onload = function () {
-      bootstrapAuthAndData();
+      trips = loadTrips();
+      currentNickname = getNickname();
+      renderApp();
     };
   </script>
 </body>
 </html>
+"""
+
+with open("index.html", "w", encoding="utf-8") as f:
+    f.write(html_code.strip() + "\n")
+
+with open("index.html", "r", encoding="utf-8") as check_f:
+    written = check_f.read()
+
+scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", written, flags=re.S | re.I)
+print("Written bytes:", len(written))
+print("Lines:", len(written.splitlines()))
+print("First line:", repr(written.splitlines()[0]))
+print("Last line:", repr(written.splitlines()[-1]))
+print("Script blocks:", len(scripts))
+for i, s in enumerate(scripts):
+    if s.strip():
+        print(f"Script {i}: len={len(s)}, braces={s.count('{')}/{s.count('}')}, parens={s.count('(')}/{s.count(')')}")
