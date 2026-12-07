@@ -90,44 +90,59 @@ html_code = r"""<!DOCTYPE html>
       }
     });
 
-    const STORAGE_KEY = 'trip_planner_clean_v3';
+    const STORAGE_KEY = 'trip_planner_map_search_v4';
     const NICKNAME_KEY = 'trip_planner_nickname_v3';
-    const LEGACY_KEYS = ['trip_planner_shared_v1', 'trip_planner_session_v1'];
+    const LEGACY_KEYS = ['trip_planner_shared_v1', 'trip_planner_session_v1', 'trip_planner_clean_v3'];
+
+    const METRO_REGIONS = [
+      { name: '서울특별시', lat: 37.5665, lng: 126.9780 },
+      { name: '부산광역시', lat: 35.1796, lng: 129.0756 },
+      { name: '대구광역시', lat: 35.8714, lng: 128.6014 },
+      { name: '인천광역시', lat: 37.4563, lng: 126.7052 },
+      { name: '대전광역시', lat: 36.3504, lng: 127.3845 },
+      { name: '울산광역시', lat: 35.5384, lng: 129.3114 },
+      { name: '세종특별자치시', lat: 36.4800, lng: 127.2890 },
+      { name: '전남광주통합특별시', lat: 35.1595, lng: 126.8526 },
+      { name: '경기도', lat: 37.4138, lng: 127.5183 },
+      { name: '충청북도', lat: 36.6357, lng: 127.4914 },
+      { name: '충청남도', lat: 36.5184, lng: 126.8000 },
+      { name: '전북특별자치도', lat: 35.8203, lng: 127.1088 },
+      { name: '전라남도', lat: 34.8161, lng: 126.4629 },
+      { name: '경상북도', lat: 36.5760, lng: 128.5056 },
+      { name: '경상남도', lat: 35.4606, lng: 128.2132 },
+      { name: '강원특별자치도', lat: 37.8228, lng: 128.1555 },
+      { name: '제주특별자치도', lat: 33.4996, lng: 126.5312 }
+    ];
 
     const CATEGORY_META = {
+      origin: { label: '출발 거점', short: '거점', color: '#0284c7', bg: '#e0f2fe', text: '#0369a1', icon: '🏠' },
       landmark: { label: '관광명소', short: '명소', color: '#4f46e5', bg: '#eef2ff', text: '#4338ca', icon: '🏛️' },
       restaurant: { label: '맛집', short: '맛집', color: '#e11d48', bg: '#ffe4e6', text: '#be123c', icon: '🍽️' },
       cafe: { label: '카페', short: '카페', color: '#d97706', bg: '#fef3c7', text: '#b45309', icon: '☕' },
-      stay: { label: '숙소', short: '숙소', color: '#0d9488', bg: '#ccfbf1', text: '#0f766e', icon: '🏨' },
-      transport: { label: '이동/거점', short: '이동', color: '#475569', bg: '#f1f5f9', text: '#334155', icon: '🚆' }
+      stay: { label: '숙소', short: '숙소', color: '#0d9488', bg: '#ccfbf1', text: '#0f766e', icon: '🏨' }
     };
 
-    const PLACE_CATALOG = [
-      { id: 'p_jeju_aewol', region: '제주', name: '애월 해안도로 카페거리', category: 'cafe', address: '제주특별자치도 제주시 애월읍 애월해안로', lat: 33.4626, lng: 126.3106, memo: '해안 산책로와 오션뷰 카페가 이어지는 구간' },
-      { id: 'p_jeju_seongsan', region: '제주', name: '성산일출봉', category: 'landmark', address: '제주특별자치도 서귀포시 성산읍 일출로 284-12', lat: 33.4581, lng: 126.9425, memo: '분화구 산책 코스, 아침·오후 시간대 추천' },
-      { id: 'p_jeju_blackpork', region: '제주', name: '서귀포 흑돼지 거리', category: 'restaurant', address: '제주특별자치도 서귀포시 중정로 62', lat: 33.2496, lng: 126.5618, memo: '저녁 식사 동선으로 묶기 좋은 맛집 골목' },
-      { id: 'p_jeju_hamdeok', region: '제주', name: '함덕 해수욕장 스테이', category: 'stay', address: '제주특별자치도 제주시 조천읍 함덕로 38', lat: 33.5432, lng: 126.6691, memo: '해변 인접 숙소, 산책하기 좋음' },
-      { id: 'p_jeju_udo', region: '제주', name: '우도 서빈백사', category: 'landmark', address: '제주특별자치도 제주시 우도면 연평리', lat: 33.5042, lng: 126.9537, memo: '에메랄드빛 해변과 해안 드라이브 코스' },
-      { id: 'p_jeju_hub', region: '제주', name: '제주시청·중앙로 환승 거점', category: 'transport', address: '제주특별자치도 제주시 중앙로 14', lat: 33.4996, lng: 126.5312, memo: '시내 이동·주차 및 동선 출발 거점' },
+    function getPcTodayDateString() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
 
-      { id: 'p_busan_blueline', region: '부산', name: '해운대 블루라인파크', category: 'landmark', address: '부산광역시 해운대구 청사포로 116', lat: 35.1632, lng: 129.1806, memo: '해안선을 따라 달리는 해변열차 랜드마크' },
-      { id: 'p_busan_gwangan', region: '부산', name: '광안리 해변 & 수변 맛집', category: 'restaurant', address: '부산광역시 수영구 광안해변로 219', lat: 35.1532, lng: 129.1186, memo: '광안대교 전망과 식사 코스를 함께 즐기기 좋음' },
-      { id: 'p_busan_jeonpo', region: '부산', name: '전포 카페거리', category: 'cafe', address: '부산광역시 부산진구 서전로 46번길', lat: 35.1568, lng: 129.0637, memo: '골목 로스터리와 디저트 공간 밀집 지역' },
-      { id: 'p_busan_stay', region: '부산', name: '해운대 해변 호텔', category: 'stay', address: '부산광역시 해운대구 해운대해변로 298', lat: 35.1604, lng: 129.1645, memo: '해운대 해수욕장 도보권 숙소' },
-      { id: 'p_busan_hub', region: '부산', name: '서면·부산진 환승 거점', category: 'transport', address: '부산광역시 부산진구 중앙대로 708', lat: 35.1578, lng: 129.0591, memo: '지하철 1·2호선 및 시내 이동 거점' },
+    function getPcTomorrowDateString() {
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
 
-      { id: 'p_gangneung_anmok', region: '강릉', name: '안목해변 커피거리', category: 'cafe', address: '강원특별자치도 강릉시 창해로14번길', lat: 37.7724, lng: 128.9472, memo: '바다 전망 카페들이 모인 강릉 대표 명소' },
-      { id: 'p_gangneung_market', region: '강릉', name: '강릉 중앙시장', category: 'restaurant', address: '강원특별자치도 강릉시 금성로21번길', lat: 37.7544, lng: 128.8962, memo: '분식·전·디저트 등 간식과 식사 해결 가능' },
-      { id: 'p_gangneung_jumunjin', region: '강릉', name: '주문진 등대 & 해안 산책로', category: 'landmark', address: '강원특별자치도 강릉시 주문진읍 해안로 1609', lat: 37.8955, lng: 128.8286, memo: '동해 바다를 따라 걷기 좋은 랜드마크' },
-      { id: 'p_gangneung_stay', region: '강릉', name: '경포호 스테이', category: 'stay', address: '강원특별자치도 강릉시 경포로 365', lat: 37.7955, lng: 128.8965, memo: '경포호 산책로 인근 숙소' },
-      { id: 'p_gangneung_hub', region: '강릉', name: '강릉시내·교동 환승 거점', category: 'transport', address: '강원특별자치도 강릉시 경강로 2100', lat: 37.7519, lng: 128.8761, memo: '안목·경포·중앙시장으로 이어지는 이동 거점' },
-
-      { id: 'p_gyeongju_bulguk', region: '경주', name: '불국사', category: 'landmark', address: '경상북도 경주시 불국로 385', lat: 35.7898, lng: 129.3321, memo: '경주 대표 문화유산 랜드마크, 여유롭게 산책 추천' },
-      { id: 'p_gyeongju_hwangridan', region: '경주', name: '황리단길 맛집·카페거리', category: 'restaurant', address: '경상북도 경주시 포석로 1080', lat: 35.8373, lng: 129.2097, memo: '한옥 거리 산책과 식사·카페를 한 번에 해결' },
-      { id: 'p_gyeongju_donggung', region: '경주', name: '동궁과 월지', category: 'landmark', address: '경상북도 경주시 원화로 102', lat: 35.8347, lng: 129.2266, memo: '저녁 시간대 연못과 조명이 어우러지는 명소' },
-      { id: 'p_gyeongju_stay', region: '경주', name: '교촌한옥마을 스테이', category: 'stay', address: '경상북도 경주시 교촌길 39-2', lat: 35.8298, lng: 129.2143, memo: '전통 한옥 분위기의 숙소' },
-      { id: 'p_gyeongju_hub', region: '경주', name: '경주시내·대릉원 이동 거점', category: 'transport', address: '경상북도 경주시 첨성로 100', lat: 35.8358, lng: 129.2116, memo: '황리단길·동궁과 월지 도보·차량 이동 거점' }
-    ];
+    function getRegionCoord(regionName) {
+      const found = METRO_REGIONS.find(r => r.name === regionName);
+      return found ? { lat: found.lat, lng: found.lng } : { lat: 36.3504, lng: 127.3845 };
+    }
 
     function cleanupLegacyStorage() {
       try {
@@ -158,119 +173,28 @@ html_code = r"""<!DOCTYPE html>
     }
 
     function buildInitialTrips() {
+      const today = getPcTodayDateString();
+      const tomorrow = getPcTomorrowDateString();
       return [
         {
-          id: 'trip_jeju_plan',
-          title: '제주 2박 3일 일정',
-          destination: '제주',
-          startDate: '2026-05-14',
-          endDate: '2026-05-16',
+          id: 'trip_initial_1',
+          title: '내 여행 일정',
+          destination: '충청북도',
+          startDate: today,
+          endDate: tomorrow,
           coverGradient: 'linear-gradient(135deg, #4f46e5 0%, #0ea5e9 100%)',
           days: [
             {
               dayNumber: 1,
-              date: '2026-05-14',
+              date: today,
               label: '1일차',
-              places: [
-                {
-                  uid: 'pl_101',
-                  placeId: 'p_jeju_hub',
-                  name: '제주시청·중앙로 환승 거점',
-                  category: 'transport',
-                  address: '제주특별자치도 제주시 중앙로 14',
-                  lat: 33.4996,
-                  lng: 126.5312,
-                  timeSlot: '10:30',
-                  addedBy: '여행자',
-                  memo: '시내 출발 거점',
-                  votes: [],
-                  comments: []
-                },
-                {
-                  uid: 'pl_102',
-                  placeId: 'p_jeju_aewol',
-                  name: '애월 해안도로 카페거리',
-                  category: 'cafe',
-                  address: '제주특별자치도 제주시 애월읍 애월해안로',
-                  lat: 33.4626,
-                  lng: 126.3106,
-                  timeSlot: '12:00',
-                  addedBy: '여행자',
-                  memo: '해안 드라이브 후 카페 휴식',
-                  votes: [],
-                  comments: []
-                },
-                {
-                  uid: 'pl_103',
-                  placeId: 'p_jeju_hamdeok',
-                  name: '함덕 해수욕장 스테이',
-                  category: 'stay',
-                  address: '제주특별자치도 제주시 조천읍 함덕로 38',
-                  lat: 33.5432,
-                  lng: 126.6691,
-                  timeSlot: '16:00',
-                  addedBy: '여행자',
-                  memo: '숙소 체크인',
-                  votes: [],
-                  comments: []
-                }
-              ]
+              places: []
             },
             {
               dayNumber: 2,
-              date: '2026-05-15',
+              date: tomorrow,
               label: '2일차',
-              places: [
-                {
-                  uid: 'pl_201',
-                  placeId: 'p_jeju_seongsan',
-                  name: '성산일출봉',
-                  category: 'landmark',
-                  address: '제주특별자치도 서귀포시 성산읍 일출로 284-12',
-                  lat: 33.4581,
-                  lng: 126.9425,
-                  timeSlot: '09:30',
-                  addedBy: '여행자',
-                  memo: '아침 산책 코스',
-                  votes: [],
-                  comments: []
-                },
-                {
-                  uid: 'pl_202',
-                  placeId: 'p_jeju_blackpork',
-                  name: '서귀포 흑돼지 거리',
-                  category: 'restaurant',
-                  address: '제주특별자치도 서귀포시 중정로 62',
-                  lat: 33.2496,
-                  lng: 126.5618,
-                  timeSlot: '18:30',
-                  addedBy: '여행자',
-                  memo: '저녁 식사 장소',
-                  votes: [],
-                  comments: []
-                }
-              ]
-            },
-            {
-              dayNumber: 3,
-              date: '2026-05-16',
-              label: '3일차',
-              places: [
-                {
-                  uid: 'pl_301',
-                  placeId: 'p_jeju_udo',
-                  name: '우도 서빈백사',
-                  category: 'landmark',
-                  address: '제주특별자치도 제주시 우도면 연평리',
-                  lat: 33.5042,
-                  lng: 126.9537,
-                  timeSlot: '11:00',
-                  addedBy: '여행자',
-                  memo: '해변 산책',
-                  votes: [],
-                  comments: []
-                }
-              ]
+              places: []
             }
           ]
         }
@@ -287,7 +211,7 @@ html_code = r"""<!DOCTYPE html>
           return init;
         }
         const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed) || !parsed.length) {
+        if (!Array.isArray(parsed)) {
           const init = buildInitialTrips();
           saveTrips(init);
           return init;
@@ -318,12 +242,16 @@ html_code = r"""<!DOCTYPE html>
       selectedPlaceUid: null,
       searchQuery: '',
       searchCategory: 'all',
-      searchRegion: 'all',
       searchTargetDay: 1,
-      searchSelectedPlaceId: null
+      searchResults: [],
+      searchSelectedIndex: 0,
+      searchLoading: false,
+      searchError: ''
     };
 
     const leafletMaps = new Map();
+    let searchDebounceTimer = null;
+    let activeSearchSeq = 0;
 
     function disposeMap(mapId) {
       const existing = leafletMaps.get(mapId);
@@ -417,7 +345,7 @@ html_code = r"""<!DOCTYPE html>
       const start = new Date(startDateStr + 'T00:00:00');
       const end = new Date(endDateStr + 'T00:00:00');
       if (isNaN(start.getTime()) || isNaN(end.getTime()) || end < start) {
-        return [startDateStr || '2026-05-14'];
+        return [startDateStr || getPcTodayDateString()];
       }
       const dates = [];
       const cur = new Date(start.getTime());
@@ -481,6 +409,12 @@ html_code = r"""<!DOCTYPE html>
     }
 
     function openCreateTripModal() {
+      const today = getPcTodayDateString();
+      const tomorrow = getPcTomorrowDateString();
+      const regionOptions = METRO_REGIONS.map(
+        r => `<option value="${escapeHtml(r.name)}">${escapeHtml(r.name)}</option>`
+      ).join('');
+
       const modalRoot = document.getElementById('modal-root');
       modalRoot.innerHTML = `
         <div class="fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this)closeModal()">
@@ -488,7 +422,7 @@ html_code = r"""<!DOCTYPE html>
             <div class="flex items-center justify-between mb-4">
               <div>
                 <h3 class="text-base font-extrabold text-slate-900">새 여행 만들기</h3>
-                <p class="text-xs text-slate-500 mt-0.5">여행지와 일정을 설정해 새 여행을 만드세요.</p>
+                <p class="text-xs text-slate-500 mt-0.5">광역지방자치단체 여행지와 일정을 설정하세요.</p>
               </div>
               <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
             </div>
@@ -496,18 +430,14 @@ html_code = r"""<!DOCTYPE html>
             <form onsubmit="submitNewTrip(event)" class="space-y-3.5">
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">여행 제목</label>
-                <input id="new-trip-title" type="text" required placeholder="예: 경주 1박 2일 산책 여행" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
+                <input id="new-trip-title" type="text" required placeholder="예: 집에서 출발하는 주말 여행" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
               </div>
 
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">여행지</label>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">여행지 (광역지자체)</label>
                   <select id="new-trip-dest" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-indigo-500">
-                    <option value="제주">제주</option>
-                    <option value="부산">부산</option>
-                    <option value="강릉">강릉</option>
-                    <option value="경주">경주</option>
-                    <option value="국내">국내</option>
+                    ${regionOptions}
                   </select>
                 </div>
                 <div>
@@ -522,12 +452,12 @@ html_code = r"""<!DOCTYPE html>
 
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">시작일</label>
-                  <input id="new-trip-start" type="date" value="2026-07-10" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
+                  <label class="block text-xs font-bold text-slate-700 mb-1">시작일 (PC 오늘 기준)</label>
+                  <input id="new-trip-start" type="date" value="${today}" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
                 </div>
                 <div>
                   <label class="block text-xs font-bold text-slate-700 mb-1">종료일</label>
-                  <input id="new-trip-end" type="date" value="2026-07-11" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
+                  <input id="new-trip-end" type="date" value="${tomorrow}" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
                 </div>
               </div>
 
@@ -544,12 +474,12 @@ html_code = r"""<!DOCTYPE html>
     function submitNewTrip(event) {
       event.preventDefault();
       const title = (document.getElementById('new-trip-title')?.value || '').trim();
-      const destination = document.getElementById('new-trip-dest')?.value || '제주';
+      const destination = document.getElementById('new-trip-dest')?.value || '충청북도';
       const coverGradient =
         document.getElementById('new-trip-theme')?.value ||
         'linear-gradient(135deg, #4f46e5 0%, #0ea5e9 100%)';
-      const startDate = document.getElementById('new-trip-start')?.value || '2026-07-10';
-      const endDate = document.getElementById('new-trip-end')?.value || '2026-07-11';
+      const startDate = document.getElementById('new-trip-start')?.value || getPcTodayDateString();
+      const endDate = document.getElementById('new-trip-end')?.value || startDate;
 
       if (!title) {
         showToast('여행 제목을 입력해 주세요.', 'error');
@@ -581,197 +511,57 @@ html_code = r"""<!DOCTYPE html>
       appState.selectedTripId = newTrip.id;
       appState.selectedDayNumber = 1;
       appState.selectedPlaceUid = null;
-      appState.searchRegion = ['제주', '부산', '강릉', '경주'].includes(destination) ? destination : 'all';
       appState.activeView = 'detail';
 
       showToast('새 여행이 생성되었습니다!', 'success');
       renderApp();
     }
 
-    function openAddCustomPlaceModal(targetDayNumber = null) {
-      const trip = getCurrentTrip();
-      if (!trip) return;
-      const dayNum = targetDayNumber || appState.selectedDayNumber || 1;
-      const modalRoot = document.getElementById('modal-root');
+    function deleteTripById(event, tripId) {
+      if (event) event.stopPropagation();
+      const target = trips.find(t => t.id === tripId);
+      if (!target) return;
+      if (!confirm(`'${target.title}' 일정을 삭제하시겠습니까?`)) return;
 
-      const dayOptions = trip.days
-        .map(d => `<option value="${d.dayNumber}" ${d.dayNumber === dayNum ? 'selected' : ''}>${escapeHtml(d.label)} (${escapeHtml(d.date)})</option>`)
-        .join('');
+      trips = trips.filter(t => t.id !== tripId);
+      saveTrips(trips);
 
-      const catalogOptions = PLACE_CATALOG.map(p => {
-        const cat = CATEGORY_META[p.category] || CATEGORY_META.landmark;
-        return `<option value="${p.id}" data-name="${escapeHtml(p.name)}" data-cat="${p.category}" data-addr="${escapeHtml(p.address)}" data-lat="${p.lat}" data-lng="${p.lng}" data-memo="${escapeHtml(p.memo)}">[${escapeHtml(p.region)}] ${cat.label} · ${escapeHtml(p.name)}</option>`;
-      }).join('');
-
-      modalRoot.innerHTML = `
-        <div class="fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this)closeModal()">
-          <div class="bg-white w-full max-w-[460px] rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[90dvh] overflow-y-auto">
-            <div class="flex items-center justify-between mb-4">
-              <div>
-                <h3 class="text-base font-extrabold text-slate-900">직접 일정 추가</h3>
-                <p class="text-xs text-slate-500">장소를 함께 검색하거나 직접 입력해 일정에 추가하세요.</p>
-              </div>
-              <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
-            </div>
-
-            <form onsubmit="submitCustomPlace(event)" class="space-y-3">
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">등록된 장소 함께 찾기</label>
-                <select id="custom-place-preset" onchange="applyPresetPlaceToCustomForm()" class="w-full px-3 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50/50 text-xs font-semibold text-slate-800">
-                  <option value="">-- 직접 입력하거나 장소 선택 --</option>
-                  ${catalogOptions}
-                </select>
-              </div>
-
-              <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">일차 선택</label>
-                  <select id="custom-place-day" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">${dayOptions}</select>
-                </div>
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">카테고리</label>
-                  <select id="custom-place-cat" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
-                    <option value="landmark">관광명소</option>
-                    <option value="restaurant">맛집</option>
-                    <option value="cafe">카페</option>
-                    <option value="stay">숙소</option>
-                    <option value="transport">이동/거점 (랜드마크)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">장소 이름</label>
-                <input id="custom-place-name" type="text" required placeholder="장소 이름을 입력하거나 위에서 선택하세요" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
-              </div>
-
-              <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">방문 시간</label>
-                  <input id="custom-place-time" type="time" value="10:00" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
-                </div>
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">메모</label>
-                  <input id="custom-place-memo" type="text" placeholder="간단한 메모 입력" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
-                </div>
-              </div>
-
-              <input id="custom-place-lat" type="hidden" value="" />
-              <input id="custom-place-lng" type="hidden" value="" />
-              <input id="custom-place-addr" type="hidden" value="" />
-
-              <div class="pt-2 flex gap-2">
-                <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">취소</button>
-                <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold">일정에 추가</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      `;
-    }
-
-    function applyPresetPlaceToCustomForm() {
-      const sel = document.getElementById('custom-place-preset');
-      if (!sel) return;
-      const opt = sel.options[sel.selectedIndex];
-      if (!opt || !opt.value) return;
-
-      const nameEl = document.getElementById('custom-place-name');
-      const catEl = document.getElementById('custom-place-cat');
-      const memoEl = document.getElementById('custom-place-memo');
-      const latEl = document.getElementById('custom-place-lat');
-      const lngEl = document.getElementById('custom-place-lng');
-      const addrEl = document.getElementById('custom-place-addr');
-
-      if (nameEl) nameEl.value = opt.getAttribute('data-name') || '';
-      if (catEl) catEl.value = opt.getAttribute('data-cat') || 'landmark';
-      if (memoEl && !memoEl.value) memoEl.value = opt.getAttribute('data-memo') || '';
-      if (latEl) latEl.value = opt.getAttribute('data-lat') || '';
-      if (lngEl) lngEl.value = opt.getAttribute('data-lng') || '';
-      if (addrEl) addrEl.value = opt.getAttribute('data-addr') || '';
-    }
-
-    function submitCustomPlace(event) {
-      event.preventDefault();
-      const trip = getCurrentTrip();
-      if (!trip) return;
-
-      const dayNumber = Number(document.getElementById('custom-place-day')?.value) || 1;
-      const category = document.getElementById('custom-place-cat')?.value || 'landmark';
-      const name = (document.getElementById('custom-place-name')?.value || '').trim();
-      const timeSlot = document.getElementById('custom-place-time')?.value || '10:00';
-      const memo = (document.getElementById('custom-place-memo')?.value || '').trim();
-      const presetLat = parseFloat(document.getElementById('custom-place-lat')?.value || '');
-      const presetLng = parseFloat(document.getElementById('custom-place-lng')?.value || '');
-      const presetAddr = (document.getElementById('custom-place-addr')?.value || '').trim();
-
-      if (!name) {
-        showToast('장소 이름을 입력해 주세요.', 'error');
-        return;
+      if (appState.selectedTripId === tripId) {
+        appState.selectedTripId = trips[0]?.id || null;
+        appState.selectedDayNumber = 1;
+        appState.selectedPlaceUid = null;
       }
 
-      const dayObj = trip.days.find(d => d.dayNumber === dayNumber) || trip.days[0];
-      const existingCoords = getTripAllPlaces(trip);
-      const baseCoord = existingCoords[existingCoords.length - 1] || { lat: 35.8358, lng: 129.2116 };
-
-      const finalLat = !isNaN(presetLat)
-        ? presetLat
-        : Number((baseCoord.lat + (Math.random() - 0.5) * 0.02).toFixed(5));
-      const finalLng = !isNaN(presetLng)
-        ? presetLng
-        : Number((baseCoord.lng + (Math.random() - 0.5) * 0.02).toFixed(5));
-      const finalAddr = presetAddr || `${trip.destination} 일정 추가 장소`;
-
-      const newPlace = {
-        uid: 'pl_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
-        placeId: 'custom_' + Date.now().toString(36),
-        name,
-        category,
-        address: finalAddr,
-        lat: finalLat,
-        lng: finalLng,
-        timeSlot,
-        addedBy: currentNickname,
-        memo,
-        votes: [],
-        comments: []
-      };
-
-      dayObj.places.push(newPlace);
-      saveTrips(trips);
-      closeModal();
-
-      appState.selectedDayNumber = dayObj.dayNumber;
-      appState.selectedPlaceUid = newPlace.uid;
-      appState.activeView = 'detail';
-
-      showToast(`'${name}'이(가) ${dayObj.label}에 추가되었습니다.`, 'success');
+      showToast(`'${target.title}' 일정이 삭제되었습니다.`);
       renderApp();
     }
 
-    function addCatalogPlaceToDay(placeId, targetDayNumber = null) {
+    function addSearchResultToDay(resultIndex, targetDayNumber = null) {
       const trip = getCurrentTrip();
       if (!trip) return;
-      const catalogItem = PLACE_CATALOG.find(p => p.id === placeId);
-      if (!catalogItem) return;
+      const item = appState.searchResults[resultIndex];
+      if (!item) return;
 
       const dayNum = targetDayNumber || appState.searchTargetDay || appState.selectedDayNumber || 1;
       const dayObj = trip.days.find(d => d.dayNumber === dayNum) || trip.days[0];
 
-      const defaultTimes = ['10:00', '12:30', '15:00', '18:00', '20:00'];
+      const chosenCategory =
+        appState.searchCategory !== 'all' ? appState.searchCategory : item.category || 'landmark';
+
+      const defaultTimes = ['09:00', '11:30', '14:00', '17:00', '19:30'];
       const suggestedTime = defaultTimes[dayObj.places.length % defaultTimes.length];
 
       const newPlace = {
         uid: 'pl_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
-        placeId: catalogItem.id,
-        name: catalogItem.name,
-        category: catalogItem.category,
-        address: catalogItem.address,
-        lat: catalogItem.lat,
-        lng: catalogItem.lng,
+        placeId: item.id || 'osm_' + Date.now().toString(36),
+        name: item.name,
+        category: chosenCategory,
+        address: item.address || `${trip.destination} 주소`,
+        lat: Number(item.lat),
+        lng: Number(item.lng),
         timeSlot: suggestedTime,
         addedBy: currentNickname,
-        memo: catalogItem.memo,
+        memo: '',
         votes: [],
         comments: []
       };
@@ -783,7 +573,7 @@ html_code = r"""<!DOCTYPE html>
       appState.selectedPlaceUid = newPlace.uid;
       appState.activeView = 'detail';
 
-      showToast(`${dayObj.label}에 '${catalogItem.name}' 추가 완료!`, 'success');
+      showToast(`${dayObj.label}에 '${item.name}' 추가 완료!`, 'success');
       renderApp();
     }
 
@@ -889,27 +679,38 @@ html_code = r"""<!DOCTYPE html>
     }
 
     function renderTripsScreen() {
-      const tripCards = trips
-        .map(trip => {
-          const placeCount = getTripAllPlaces(trip).length;
-          return `
-            <div onclick="openTripDetail('${trip.id}')" class="rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-sm hover:shadow-md hover:border-indigo-300 transition cursor-pointer">
-              <div class="p-4 text-white" style="background:${trip.coverGradient}">
-                <div class="flex items-center justify-between gap-2 mb-2">
-                  <span class="px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur text-[11px] font-bold">📍 ${escapeHtml(trip.destination)}</span>
-                  <span class="text-[11px] font-semibold bg-black/20 px-2.5 py-0.5 rounded-full">${escapeHtml(trip.startDate)} ~ ${escapeHtml(trip.endDate)}</span>
-                </div>
-                <h3 class="text-base font-extrabold tracking-tight leading-snug">${escapeHtml(trip.title)}</h3>
-              </div>
+      const tripCards = trips.length
+        ? trips
+            .map(trip => {
+              const placeCount = getTripAllPlaces(trip).length;
+              return `
+                <div onclick="openTripDetail('${trip.id}')" class="rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-sm hover:shadow-md hover:border-indigo-300 transition cursor-pointer">
+                  <div class="p-4 text-white" style="background:${trip.coverGradient}">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                      <span class="px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur text-[11px] font-bold">📍 ${escapeHtml(trip.destination)}</span>
+                      <div class="flex items-center gap-1.5">
+                        <span class="text-[11px] font-semibold bg-black/20 px-2.5 py-0.5 rounded-full">${escapeHtml(trip.startDate)} ~ ${escapeHtml(trip.endDate)}</span>
+                        <button onclick="deleteTripById(event, '${trip.id}')" class="px-2 py-0.5 rounded-full bg-black/25 hover:bg-rose-600 text-[11px] font-bold text-white transition" title="일정 삭제">삭제</button>
+                      </div>
+                    </div>
+                    <h3 class="text-base font-extrabold tracking-tight leading-snug">${escapeHtml(trip.title)}</h3>
+                  </div>
 
-              <div class="p-4 flex items-center justify-between">
-                <span class="text-xs text-slate-600 font-semibold">${trip.days.length}일 일정 · 등록 장소 ${placeCount}곳</span>
-                <span class="text-xs font-extrabold text-indigo-600">일정 열기 →</span>
-              </div>
-            </div>
-          `;
-        })
-        .join('');
+                  <div class="p-4 flex items-center justify-between">
+                    <span class="text-xs text-slate-600 font-semibold">${trip.days.length}일 일정 · 등록 장소 ${placeCount}곳</span>
+                    <span class="text-xs font-extrabold text-indigo-600">일정 열기 →</span>
+                  </div>
+                </div>
+              `;
+            })
+            .join('')
+        : `
+          <div class="p-8 rounded-2xl border border-dashed border-slate-300 bg-white text-center">
+            <div class="text-2xl mb-2">🧳</div>
+            <div class="text-xs font-bold text-slate-700">등록된 여행 일정이 없습니다.</div>
+            <button onclick="openCreateTripModal()" class="mt-3 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ 새 여행 만들기</button>
+          </div>
+        `;
 
       return `
         <div class="flex-1 flex flex-col bg-slate-50/60">
@@ -1052,10 +853,10 @@ html_code = r"""<!DOCTYPE html>
           <div class="p-7 rounded-2xl border border-dashed border-slate-300 bg-white text-center">
             <div class="text-2xl mb-1.5">🗺️</div>
             <div class="text-xs font-bold text-slate-700">${escapeHtml(currentDay?.label || '이 날')}에 등록된 일정이 없어요.</div>
-            <p class="text-[11px] text-slate-400 mt-1">장소 검색 또는 직접 추가로 일정을 넣어보세요.</p>
+            <p class="text-[11px] text-slate-400 mt-1">주소나 장소를 검색해 출발 거점이나 일정을 추가하세요.</p>
             <div class="mt-3 flex items-center justify-center gap-2">
-              <button onclick="openPlaceSearchScreen(${currentDay?.dayNumber || 1})" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ 장소 검색</button>
-              <button onclick="openAddCustomPlaceModal(${currentDay?.dayNumber || 1})" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">+ 직접 추가</button>
+              <button onclick="openPlaceSearchScreen(${currentDay?.dayNumber || 1}, 'origin')" class="px-3.5 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">🏠 출발 거점 검색</button>
+              <button onclick="openPlaceSearchScreen(${currentDay?.dayNumber || 1}, 'all')" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ 지도 검색 추가</button>
             </div>
           </div>
         `;
@@ -1071,7 +872,7 @@ html_code = r"""<!DOCTYPE html>
                 </button>
                 <div class="flex items-center gap-1.5">
                   <button onclick="openNicknameModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">${escapeHtml(currentNickname)}</button>
-                  <button onclick="openPlaceSearchScreen(${currentDay?.dayNumber || 1})" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">+ 장소 검색</button>
+                  <button onclick="openPlaceSearchScreen(${currentDay?.dayNumber || 1}, 'all')" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">+ 지도 검색</button>
                 </div>
               </div>
 
@@ -1093,11 +894,11 @@ html_code = r"""<!DOCTYPE html>
                 </div>
               </div>
 
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between gap-1.5 flex-wrap">
                 <h3 class="text-xs font-extrabold text-slate-800">${escapeHtml(currentDay?.label || '1일차')} 세부 일정 (${dayPlaces.length})</h3>
                 <div class="flex items-center gap-1.5">
-                  <button onclick="openAddCustomPlaceModal(${currentDay?.dayNumber || 1})" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">+ 직접 추가</button>
-                  <button onclick="openPlaceSearchScreen(${currentDay?.dayNumber || 1})" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">+ 장소 검색</button>
+                  <button onclick="openPlaceSearchScreen(${currentDay?.dayNumber || 1}, 'origin')" class="px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold">🏠 거점 검색</button>
+                  <button onclick="openPlaceSearchScreen(${currentDay?.dayNumber || 1}, 'all')" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">+ 지도 검색</button>
                 </div>
               </div>
 
@@ -1151,9 +952,11 @@ html_code = r"""<!DOCTYPE html>
       }
 
       let map = leafletMaps.get('detail-map-canvas');
+      const regionCoord = getRegionCoord(trip?.destination);
+
       if (!map) {
-        const first = places[0] || { lat: 35.8358, lng: 129.2116 };
-        map = L.map('detail-map-canvas', { zoomControl: true, attributionControl: true }).setView([first.lat, first.lng], 11);
+        const first = places[0] || { lat: regionCoord.lat, lng: regionCoord.lng };
+        map = L.map('detail-map-canvas', { zoomControl: true, attributionControl: true }).setView([first.lat, first.lng], places.length ? 12 : 9);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 19,
           attribution: '&copy; OpenStreetMap'
@@ -1169,7 +972,7 @@ html_code = r"""<!DOCTYPE html>
 
       const latLngs = [];
       places.forEach((p, idx) => {
-        if (typeof p.lat !== 'number' || typeof p.lng !== 'number') return;
+        if (typeof p.lat !== 'number' || typeof p.lng !== 'number' || isNaN(p.lat) || isNaN(p.lng)) return;
         const cat = CATEGORY_META[p.category] || CATEGORY_META.landmark;
         const isActive = appState.selectedPlaceUid === p.uid;
         const icon = L.divIcon({
@@ -1180,7 +983,7 @@ html_code = r"""<!DOCTYPE html>
         });
 
         const marker = L.marker([p.lat, p.lng], { icon }).addTo(map);
-        marker.bindPopup(`<strong>${idx + 1}. ${escapeHtml(p.name)}</strong><br/><span style="font-size:11px">${escapeHtml(p.timeSlot || '')}</span>`);
+        marker.bindPopup(`<strong>${idx + 1}. ${escapeHtml(p.name)}</strong><br/><span style="font-size:11px">${escapeHtml(p.address || '')}</span>`);
         marker.on('click', () => {
           appState.selectedPlaceUid = p.uid;
           const card = document.getElementById(`place-card-${p.uid}`);
@@ -1197,6 +1000,8 @@ html_code = r"""<!DOCTYPE html>
         map.setView(latLngs[0], 13);
       } else if (latLngs.length >= 2) {
         map.fitBounds(L.latLngBounds(latLngs), { padding: [28, 28] });
+      } else {
+        map.setView([regionCoord.lat, regionCoord.lng], 9);
       }
 
       setTimeout(() => {
@@ -1206,28 +1011,99 @@ html_code = r"""<!DOCTYPE html>
       }, 60);
     }
 
-    function openPlaceSearchScreen(targetDayNumber = null) {
+    function openPlaceSearchScreen(targetDayNumber = null, category = null) {
       const trip = getCurrentTrip();
       appState.activeView = 'search';
       appState.searchTargetDay = targetDayNumber || appState.selectedDayNumber || 1;
-      if (trip && appState.searchRegion === 'all') {
-        const matchedRegion = ['제주', '부산', '강릉', '경주'].find(r => trip.destination.includes(r));
-        if (matchedRegion) appState.searchRegion = matchedRegion;
+      if (category) {
+        appState.searchCategory = category;
       }
-      renderApp();
+      if (!appState.searchQuery && trip?.destination) {
+        appState.searchQuery = trip.destination;
+      }
+      renderApp({ preserveSearchFocus: false, forceMapReset: true });
+      runLiveAddressSearch(appState.searchQuery);
     }
 
-    function getFilteredCatalog() {
-      const q = (appState.searchQuery || '').trim().toLowerCase();
-      return PLACE_CATALOG.filter(item => {
-        if (appState.searchCategory !== 'all' && item.category !== appState.searchCategory) return false;
-        if (appState.searchRegion !== 'all' && item.region !== appState.searchRegion) return false;
-        if (q) {
-          const hay = `${item.name} ${item.region} ${item.address} ${item.memo}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      });
+    function inferCategoryFromOsm(item, activeCategory) {
+      if (activeCategory && activeCategory !== 'all') return activeCategory;
+      const cls = (item.class || '').toLowerCase();
+      const type = (item.type || '').toLowerCase();
+      const display = (item.display_name || '').toLowerCase();
+      if (type === 'cafe' || display.includes('카페')) return 'cafe';
+      if (cls === 'amenity' && (type === 'restaurant' || type === 'fast_food' || display.includes('식당') || display.includes('맛집'))) {
+        return 'restaurant';
+      }
+      if (cls === 'tourism' && (type === 'hotel' || type === 'guest_house' || type === 'motel' || display.includes('호텔') || display.includes('스테이'))) {
+        return 'stay';
+      }
+      if (display.includes('아파트') || display.includes('빌라') || display.includes('로') || display.includes('길') || cls === 'highway') {
+        return 'origin';
+      }
+      return 'landmark';
+    }
+
+    function buildFriendlyPlaceTitle(rawItem, queryText) {
+      const named = (rawItem.name || '').trim();
+      if (named) return named;
+      const parts = (rawItem.display_name || '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
+      if (parts.length) return parts.slice(0, 2).join(' ');
+      return (queryText || '검색 위치').trim();
+    }
+
+    async function runLiveAddressSearch(queryValue) {
+      const q = (queryValue || '').trim();
+      const seq = ++activeSearchSeq;
+
+      if (!q) {
+        appState.searchResults = [];
+        appState.searchSelectedIndex = 0;
+        appState.searchLoading = false;
+        appState.searchError = '';
+        syncSearchResultsDom();
+        renderSearchMap(false);
+        return;
+      }
+
+      appState.searchLoading = true;
+      appState.searchError = '';
+      syncSearchResultsDom();
+
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=kr&limit=10&q=${encodeURIComponent(q)}`;
+        const res = await fetch(url, {
+          headers: { Accept: 'application/json' }
+        });
+        if (!res.ok) throw new Error('지도 검색 응답 오류');
+        const data = await res.json();
+        if (seq !== activeSearchSeq) return;
+
+        const mapped = (Array.isArray(data) ? data : []).map((row, i) => ({
+          id: row.place_id ? `osm_${row.place_id}` : `osm_${seq}_${i}`,
+          name: buildFriendlyPlaceTitle(row, q),
+          address: row.display_name || q,
+          lat: parseFloat(row.lat),
+          lng: parseFloat(row.lon),
+          category: inferCategoryFromOsm(row, appState.searchCategory)
+        })).filter(p => !isNaN(p.lat) && !isNaN(p.lng));
+
+        appState.searchResults = mapped;
+        appState.searchSelectedIndex = 0;
+        appState.searchLoading = false;
+        appState.searchError = '';
+      } catch (err) {
+        if (seq !== activeSearchSeq) return;
+        appState.searchResults = [];
+        appState.searchSelectedIndex = 0;
+        appState.searchLoading = false;
+        appState.searchError = '주소 검색 중 일시적인 네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.';
+      }
+
+      syncSearchResultsDom();
+      renderSearchMap(false);
     }
 
     function syncSearchResultsDom() {
@@ -1236,78 +1112,91 @@ html_code = r"""<!DOCTYPE html>
       const selectedEl = document.getElementById('search-selected-label');
       if (!listContainer) return;
 
-      const filtered = getFilteredCatalog();
-      const selectedItem =
-        filtered.find(p => p.id === appState.searchSelectedPlaceId) || filtered[0] || null;
+      const results = appState.searchResults || [];
+      const selectedItem = results[appState.searchSelectedIndex] || results[0] || null;
 
-      if (countEl) countEl.textContent = `검색 결과 ${filtered.length}곳`;
+      if (countEl) {
+        countEl.textContent = appState.searchLoading
+          ? '🔍 주소·장소 검색 중...'
+          : `🔍 검색 결과 ${results.length}곳`;
+      }
       if (selectedEl) {
         selectedEl.textContent = selectedItem ? `· 선택: ${selectedItem.name}` : '';
       }
 
-      listContainer.innerHTML = filtered.length
-        ? filtered
-            .map(item => {
-              const cat = CATEGORY_META[item.category] || CATEGORY_META.landmark;
-              const isSelected = selectedItem && selectedItem.id === item.id;
-              return `
-                <div onclick="selectSearchPlace('${item.id}')" class="p-3.5 rounded-2xl border transition cursor-pointer ${
-                  isSelected ? 'border-indigo-500 bg-indigo-50/40' : 'border-slate-200 bg-white hover:border-slate-300'
-                }">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0">
-                      <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:${cat.bg};color:${cat.text}">${cat.icon} ${cat.label}</span>
-                        <span class="text-[11px] font-bold text-slate-500">${escapeHtml(item.region)}</span>
-                      </div>
-                      <h4 class="text-sm font-extrabold text-slate-900 mt-1">${escapeHtml(item.name)}</h4>
-                      <p class="text-[11px] text-slate-400 truncate">${escapeHtml(item.address)}</p>
-                    </div>
-                    <div class="shrink-0">
-                      <button onclick="event.stopPropagation(); addCatalogPlaceToDay('${item.id}', appState.searchTargetDay)" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm">+ 추가</button>
-                    </div>
-                  </div>
-                  ${item.memo ? `<p class="mt-2 text-xs text-slate-600 bg-slate-50 px-2.5 py-1.5 rounded-xl">${escapeHtml(item.memo)}</p>` : ''}
-                </div>
-              `;
-            })
-            .join('')
-        : `
-          <div class="p-7 rounded-2xl border border-dashed border-slate-300 bg-white text-center">
-            <div class="text-xs font-bold text-slate-700">검색 조건에 맞는 장소가 없습니다.</div>
-            <button onclick="resetSearchFilters()" class="mt-2.5 px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">필터 초기화</button>
+      if (appState.searchLoading && !results.length) {
+        listContainer.innerHTML = `
+          <div class="p-6 rounded-2xl border border-slate-200 bg-white text-center text-xs font-semibold text-slate-500">
+            지도를 검색하고 있습니다...
           </div>
         `;
+        return;
+      }
+
+      if (appState.searchError) {
+        listContainer.innerHTML = `
+          <div class="p-6 rounded-2xl border border-rose-200 bg-rose-50 text-center text-xs font-bold text-rose-700">
+            ${escapeHtml(appState.searchError)}
+          </div>
+        `;
+        return;
+      }
+
+      if (!results.length) {
+        const msg = (appState.searchQuery || '').trim()
+          ? `'${escapeHtml(appState.searchQuery.trim())}'에 대한 지도 검색 결과가 없습니다. 도로명 주소, 번지, 지역명, 장소명을 입력해 보세요.`
+          : '검색창에 출발지 주소나 방문할 장소명을 입력해 주세요.';
+        listContainer.innerHTML = `
+          <div class="p-7 rounded-2xl border border-dashed border-slate-300 bg-white text-center">
+            <div class="text-xs font-bold text-slate-700">${msg}</div>
+          </div>
+        `;
+        return;
+      }
+
+      listContainer.innerHTML = results
+        .map((item, idx) => {
+          const activeCatKey = appState.searchCategory !== 'all' ? appState.searchCategory : item.category;
+          const cat = CATEGORY_META[activeCatKey] || CATEGORY_META.landmark;
+          const isSelected = idx === appState.searchSelectedIndex;
+          return `
+            <div onclick="selectSearchResult(${idx})" class="p-3.5 rounded-2xl border transition cursor-pointer ${
+              isSelected ? 'border-indigo-500 bg-indigo-50/40' : 'border-slate-200 bg-white hover:border-slate-300'
+            }">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:${cat.bg};color:${cat.text}">${cat.icon} ${cat.label}</span>
+                  </div>
+                  <h4 class="text-sm font-extrabold text-slate-900 mt-1">${escapeHtml(item.name)}</h4>
+                  <p class="text-[11px] text-slate-500 mt-0.5 break-words">${escapeHtml(item.address)}</p>
+                </div>
+                <div class="shrink-0">
+                  <button onclick="event.stopPropagation(); addSearchResultToDay(${idx}, appState.searchTargetDay)" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm">+ 추가</button>
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
     }
 
     function renderPlaceSearchScreen() {
       const trip = getCurrentTrip();
-      const filtered = getFilteredCatalog();
-      const selectedItem =
-        filtered.find(p => p.id === appState.searchSelectedPlaceId) || filtered[0] || null;
+      const results = appState.searchResults || [];
+      const selectedItem = results[appState.searchSelectedIndex] || results[0] || null;
 
       const daySelectOptions = (trip?.days || [{ dayNumber: 1, label: '1일차' }])
         .map(d => `<option value="${d.dayNumber}" ${d.dayNumber === appState.searchTargetDay ? 'selected' : ''}>${escapeHtml(d.label)}에 담기</option>`)
         .join('');
 
-      const regions = ['all', '제주', '부산', '강릉', '경주'];
-      const regionButtons = regions
-        .map(r => {
-          const active = appState.searchRegion === r;
-          const label = r === 'all' ? '전체 지역' : r;
-          return `<button onclick="setSearchRegion('${r}')" class="px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 ${
-            active ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-          }">${label}</button>`;
-        })
-        .join('');
-
       const categories = [
         { key: 'all', label: '전체' },
+        { key: 'origin', label: '🏠 출발 거점' },
         { key: 'landmark', label: '🏛️ 명소' },
         { key: 'restaurant', label: '🍽️ 맛집' },
         { key: 'cafe', label: '☕ 카페' },
-        { key: 'stay', label: '🏨 숙소' },
-        { key: 'transport', label: '🚆 이동/거점' }
+        { key: 'stay', label: '🏨 숙소' }
       ];
 
       const catButtons = categories
@@ -1324,20 +1213,14 @@ html_code = r"""<!DOCTYPE html>
           <header class="bg-white border-b border-slate-200/80 sticky top-0 z-20 p-4 space-y-2.5">
             <div class="flex items-center justify-between gap-2">
               <button onclick="returnToDetailFromSearch()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">← 일정으로</button>
-              <div class="flex items-center gap-1.5">
-                <select onchange="appState.searchTargetDay = Number(this.value)" class="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-bold">
-                  ${daySelectOptions}
-                </select>
-                <button onclick="openAddCustomPlaceModal(appState.searchTargetDay)" class="px-2.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">+ 직접 입력</button>
-              </div>
+              <select onchange="appState.searchTargetDay = Number(this.value)" class="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-bold">
+                ${daySelectOptions}
+              </select>
             </div>
 
-            <div>
-              <input id="place-search-input" type="text" value="${escapeHtml(appState.searchQuery)}" oninput="handleSearchInput(event)" placeholder="장소명, 지역, 랜드마크 키워드 검색..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
-            </div>
-
-            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              ${regionButtons}
+            <div class="flex gap-1.5">
+              <input id="place-search-input" type="text" value="${escapeHtml(appState.searchQuery)}" oninput="handleSearchInput(event)" onkeydown="if(event.key==='Enter'){event.preventDefault();runLiveAddressSearch(this.value);}" placeholder="집 주소, 도로명 주소, 지역 또는 장소 검색..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
+              <button type="button" onclick="runLiveAddressSearch(document.getElementById('place-search-input')?.value || '')" class="px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">검색</button>
             </div>
 
             <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -1349,7 +1232,7 @@ html_code = r"""<!DOCTYPE html>
             <div>
               <div id="search-map-canvas" class="w-full h-48 rounded-2xl border border-slate-200 shadow-sm overflow-hidden bg-slate-100"></div>
               <div class="map-links">
-                <span id="search-results-count">🔍 검색 결과 ${filtered.length}곳</span>
+                <span id="search-results-count">🔍 검색 결과 ${results.length}곳</span>
                 <span id="search-selected-label">${selectedItem ? `· 선택: ${escapeHtml(selectedItem.name)}` : ''}</span>
               </div>
             </div>
@@ -1366,47 +1249,31 @@ html_code = r"""<!DOCTYPE html>
     }
 
     function handleSearchInput(event) {
-      if (event && event.isComposing) {
-        appState.searchQuery = event.target?.value || '';
-        return;
-      }
-      appState.searchQuery = event?.target?.value ?? '';
-      syncSearchResultsDom();
-      renderSearchMap(false);
-    }
+      const val = event?.target?.value ?? '';
+      appState.searchQuery = val;
+      if (event && event.isComposing) return;
 
-    function setSearchRegion(region) {
-      appState.searchRegion = region;
-      appState.searchSelectedPlaceId = null;
-      syncSearchResultsDom();
-      renderSearchMap(true);
-      renderApp({ preserveSearchFocus: true, forceMapReset: true });
+      if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => {
+        runLiveAddressSearch(appState.searchQuery);
+      }, 320);
     }
 
     function setSearchCategory(cat) {
       appState.searchCategory = cat;
-      appState.searchSelectedPlaceId = null;
       renderApp({ preserveSearchFocus: true, forceMapReset: true });
+      if ((appState.searchQuery || '').trim()) {
+        runLiveAddressSearch(appState.searchQuery);
+      }
     }
 
-    function resetSearchFilters() {
-      appState.searchQuery = '';
-      appState.searchRegion = 'all';
-      appState.searchCategory = 'all';
-      appState.searchSelectedPlaceId = null;
-      const inp = document.getElementById('place-search-input');
-      if (inp) inp.value = '';
-      syncSearchResultsDom();
-      renderSearchMap(true);
-    }
-
-    function selectSearchPlace(placeId) {
-      appState.searchSelectedPlaceId = placeId;
-      const item = PLACE_CATALOG.find(p => p.id === placeId);
+    function selectSearchResult(index) {
+      appState.searchSelectedIndex = index;
+      const item = appState.searchResults[index];
       const map = leafletMaps.get('search-map-canvas');
-      if (item && map) {
+      if (item && map && !isNaN(item.lat) && !isNaN(item.lng)) {
         try {
-          map.setView([item.lat, item.lng], 13, { animate: true });
+          map.setView([item.lat, item.lng], 14, { animate: true });
         } catch (e) {}
       }
       syncSearchResultsDom();
@@ -1418,15 +1285,18 @@ html_code = r"""<!DOCTYPE html>
       const container = document.getElementById('search-map-canvas');
       if (!container || typeof L === 'undefined') return;
 
-      const filtered = getFilteredCatalog();
+      const trip = getCurrentTrip();
+      const regionCoord = getRegionCoord(trip?.destination);
+      const results = appState.searchResults || [];
+
       if (forceReset) {
         disposeMap('search-map-canvas');
       }
 
       let map = leafletMaps.get('search-map-canvas');
       if (!map) {
-        const first = filtered[0] || { lat: 35.8358, lng: 129.2116 };
-        map = L.map('search-map-canvas', { zoomControl: true, attributionControl: true }).setView([first.lat, first.lng], filtered.length ? 10 : 7);
+        const first = results[0] || { lat: regionCoord.lat, lng: regionCoord.lng };
+        map = L.map('search-map-canvas', { zoomControl: true, attributionControl: true }).setView([first.lat, first.lng], results.length ? 12 : 9);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 19,
           attribution: '&copy; OpenStreetMap'
@@ -1441,9 +1311,11 @@ html_code = r"""<!DOCTYPE html>
       }
 
       const latLngs = [];
-      filtered.forEach((item, idx) => {
-        const cat = CATEGORY_META[item.category] || CATEGORY_META.landmark;
-        const isSelected = appState.searchSelectedPlaceId === item.id;
+      results.forEach((item, idx) => {
+        if (isNaN(item.lat) || isNaN(item.lng)) return;
+        const activeCatKey = appState.searchCategory !== 'all' ? appState.searchCategory : item.category;
+        const cat = CATEGORY_META[activeCatKey] || CATEGORY_META.landmark;
+        const isSelected = idx === appState.searchSelectedIndex;
         const icon = L.divIcon({
           className: 'custom-pin',
           html: `<div class="pin-marker ${isSelected ? 'active' : ''}" style="background:${cat.color}">${idx + 1}</div>`,
@@ -1452,9 +1324,9 @@ html_code = r"""<!DOCTYPE html>
         });
 
         const marker = L.marker([item.lat, item.lng], { icon }).addTo(map);
-        marker.bindPopup(`<strong>${escapeHtml(item.name)}</strong><br/><span style="font-size:11px">${escapeHtml(item.region)}</span>`);
+        marker.bindPopup(`<strong>${escapeHtml(item.name)}</strong><br/><span style="font-size:11px">${escapeHtml(item.address || '')}</span>`);
         marker.on('click', () => {
-          appState.searchSelectedPlaceId = item.id;
+          appState.searchSelectedIndex = idx;
           syncSearchResultsDom();
           renderSearchMap(false);
         });
@@ -1462,9 +1334,11 @@ html_code = r"""<!DOCTYPE html>
       });
 
       if (latLngs.length === 1) {
-        map.setView(latLngs[0], 13);
+        map.setView(latLngs[0], 14);
       } else if (latLngs.length >= 2) {
         map.fitBounds(L.latLngBounds(latLngs), { padding: [24, 24] });
+      } else {
+        map.setView([regionCoord.lat, regionCoord.lng], 9);
       }
 
       setTimeout(() => {
