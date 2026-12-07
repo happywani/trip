@@ -5,7 +5,7 @@ html_code = r"""<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>내 여행 · 공동 여행 플래너</title>
+  <title>내 여행 · 실시간 공동 여행 플래너</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -81,12 +81,16 @@ html_code = r"""<!DOCTYPE html>
   <script>
     const SUPABASE_URL = 'https://wubxvxvkmrphskqqkdhp.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind1Ynh2eHZrbXJwaHNrcXFrZGhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU3MzQ1NzAsImV4cCI6MjA5MTMxMDU3MH0.yR7M30yD8O8f5904Y4ZSMk41h75w7F5s9aD8g6h4j2k';
+    const TRIPS_TABLE = 'shared_trips';
 
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true
+      },
+      realtime: {
+        params: { eventsPerSecond: 10 }
       }
     });
 
@@ -201,39 +205,28 @@ html_code = r"""<!DOCTYPE html>
       ];
     }
 
-    function loadTrips() {
+    function loadLocalTrips() {
       cleanupLegacyStorage();
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
-          const init = buildInitialTrips();
-          saveTrips(init);
-          return init;
-        }
+        if (!raw) return buildInitialTrips();
         const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed)) {
-          const init = buildInitialTrips();
-          saveTrips(init);
-          return init;
-        }
-        return parsed;
+        return Array.isArray(parsed) && parsed.length ? parsed : buildInitialTrips();
       } catch (e) {
-        const init = buildInitialTrips();
-        saveTrips(init);
-        return init;
+        return buildInitialTrips();
       }
     }
 
-    function saveTrips(tripsData) {
+    function saveLocalTrips(tripsData) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(tripsData));
-      } catch (e) {
-        console.warn('저장 실패:', e);
-      }
+      } catch (e) {}
     }
 
-    let trips = loadTrips();
+    let trips = loadLocalTrips();
     let currentNickname = getNickname();
+    let realtimeChannel = null;
+    let isRemoteApplying = false;
 
     let appState = {
       activeView: 'trips',
@@ -246,12 +239,155 @@ html_code = r"""<!DOCTYPE html>
       searchResults: [],
       searchSelectedIndex: 0,
       searchLoading: false,
-      searchError: ''
+      searchError: '',
+      syncStatus: 'connecting', // 'live' | 'local-only' | 'connecting'
+      syncMessage: '실시간 DB 연결 중...'
     };
 
     const leafletMaps = new Map();
     let searchDebounceTimer = null;
     let activeSearchSeq = 0;
+
+    function isTypingInField() {
+      const active = document.activeElement;
+      if (!active) return false;
+      const tag = (active.tagName || '').toUpperCase();
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    }
+
+    function setSyncState(status, message) {
+      appState.syncStatus = status;
+      appState.syncMessage = message;
+      const badge = document.getElementById('sync-status-badge');
+      if (badge) {
+        badge.className = `px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
+          status === 'live'
+            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+            : status === 'local-only'
+            ? 'bg-amber-50 text-amber-700 border border-amber-200'
+            : 'bg-slate-100 text-slate-600'
+        }`;
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${
+          status === 'live' ? 'bg-emerald-500 animate-pulse' : status === 'local-only' ? 'bg-amber-500' : 'bg-slate-400'
+        }"></span><span>${escapeHtml(message)}</span>`;
+      }
+    }
+
+    async function syncTripToSupabase(trip) {
+      if (!trip || isRemoteApplying) return;
+      saveLocalTrips(trips);
+      try {
+        const payload = {
+          id: trip.id,
+          data: trip,
+          updated_at: new Date().toISOString()
+        };
+        const { error } = await supabaseClient
+          .from(TRIPS_TABLE)
+          .upsert(payload, { onConflict: 'id' });
+
+        if (error) {
+          console.warn('Supabase 저장 경고:', error.message);
+          setSyncState('local-only', '로컬 저장 (DB 테이블 미설정)');
+        } else {
+          setSyncState('live', '실시간 동기화 중');
+        }
+      } catch (err) {
+        setSyncState('local-only', '로컬 저장 모드');
+      }
+    }
+
+    async function deleteTripFromSupabase(tripId) {
+      saveLocalTrips(trips);
+      if (!tripId || isRemoteApplying) return;
+      try {
+        const { error } = await supabaseClient
+          .from(TRIPS_TABLE)
+          .delete()
+          .eq('id', tripId);
+        if (error) {
+          console.warn('Supabase 삭제 경고:', error.message);
+        }
+      } catch (err) {}
+    }
+
+    async function fetchTripsFromSupabase(initial = false) {
+      try {
+        const { data, error } = await supabaseClient
+          .from(TRIPS_TABLE)
+          .select('id, data, updated_at')
+          .order('updated_at', { ascending: false });
+
+        if (error) {
+          setSyncState('local-only', '로컬 저장 (SQL 테이블 필요)');
+          if (initial) {
+            // 초기 여행이 아직 DB에 없다면 업로드 시도
+            const firstTrip = trips[0];
+            if (firstTrip) await syncTripToSupabase(firstTrip);
+          }
+          return;
+        }
+
+        const remoteTrips = (Array.isArray(data) ? data : [])
+          .map(row => row.data)
+          .filter(item => item && typeof item === 'object' && item.id);
+
+        if (remoteTrips.length > 0) {
+          isRemoteApplying = true;
+          trips = remoteTrips;
+          saveLocalTrips(trips);
+          if (!trips.some(t => t.id === appState.selectedTripId)) {
+            appState.selectedTripId = trips[0].id;
+            appState.selectedDayNumber = trips[0].days?.[0]?.dayNumber || 1;
+            appState.selectedPlaceUid = trips[0].days?.[0]?.places?.[0]?.uid || null;
+          }
+          isRemoteApplying = false;
+          setSyncState('live', '실시간 동기화 중');
+          if (!isTypingInField()) {
+            renderApp({ preserveSearchFocus: false, forceMapReset: false });
+          }
+        } else {
+          setSyncState('live', '실시간 동기화 중');
+          // DB가 비어있고 로컬에 기본 여행이 있으면 1건 동기화
+          if (trips.length > 0) {
+            await syncTripToSupabase(trips[0]);
+          }
+        }
+      } catch (err) {
+        setSyncState('local-only', '로컬 저장 모드');
+      }
+    }
+
+    function subscribeToSupabaseRealtime() {
+      if (realtimeChannel) {
+        try {
+          supabaseClient.removeChannel(realtimeChannel);
+        } catch (e) {}
+        realtimeChannel = null;
+      }
+
+      realtimeChannel = supabaseClient
+        .channel('shared_trips_realtime_channel')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: TRIPS_TABLE },
+          async (payload) => {
+            if (isRemoteApplying) return;
+            await fetchTripsFromSupabase(false);
+            if (!isTypingInField()) {
+              const eventType = payload.eventType;
+              if (eventType === 'INSERT') showToast('새 여행 일정이 실시간 반영되었습니다.');
+              else if (eventType === 'UPDATE') showToast('공동 편집 내용이 실시간 업데이트되었습니다.');
+              else if (eventType === 'DELETE') showToast('일정이 실시간 삭제되었습니다.');
+            }
+          }
+        )
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            setSyncState('live', '실시간 동기화 중');
+          }
+        });
+    }
 
     function disposeMap(mapId) {
       const existing = leafletMaps.get(mapId);
@@ -471,7 +607,7 @@ html_code = r"""<!DOCTYPE html>
       `;
     }
 
-    function submitNewTrip(event) {
+    async function submitNewTrip(event) {
       event.preventDefault();
       const title = (document.getElementById('new-trip-title')?.value || '').trim();
       const destination = document.getElementById('new-trip-dest')?.value || '충청북도';
@@ -505,7 +641,6 @@ html_code = r"""<!DOCTYPE html>
       };
 
       trips.unshift(newTrip);
-      saveTrips(trips);
       closeModal();
 
       appState.selectedTripId = newTrip.id;
@@ -513,30 +648,30 @@ html_code = r"""<!DOCTYPE html>
       appState.selectedPlaceUid = null;
       appState.activeView = 'detail';
 
-      showToast('새 여행이 생성되었습니다!', 'success');
+      await syncTripToSupabase(newTrip);
+      showToast('새 여행이 생성되고 실시간 동기화되었습니다!', 'success');
       renderApp();
     }
 
-    function deleteTripById(event, tripId) {
+    async function deleteTripById(event, tripId) {
       if (event) event.stopPropagation();
       const target = trips.find(t => t.id === tripId);
       if (!target) return;
       if (!confirm(`'${target.title}' 일정을 삭제하시겠습니까?`)) return;
 
       trips = trips.filter(t => t.id !== tripId);
-      saveTrips(trips);
-
       if (appState.selectedTripId === tripId) {
         appState.selectedTripId = trips[0]?.id || null;
         appState.selectedDayNumber = 1;
         appState.selectedPlaceUid = null;
       }
 
+      await deleteTripFromSupabase(tripId);
       showToast(`'${target.title}' 일정이 삭제되었습니다.`);
       renderApp();
     }
 
-    function addSearchResultToDay(resultIndex, targetDayNumber = null) {
+    async function addSearchResultToDay(resultIndex, targetDayNumber = null) {
       const trip = getCurrentTrip();
       if (!trip) return;
       const item = appState.searchResults[resultIndex];
@@ -567,17 +702,16 @@ html_code = r"""<!DOCTYPE html>
       };
 
       dayObj.places.push(newPlace);
-      saveTrips(trips);
-
       appState.selectedDayNumber = dayObj.dayNumber;
       appState.selectedPlaceUid = newPlace.uid;
       appState.activeView = 'detail';
 
+      await syncTripToSupabase(trip);
       showToast(`${dayObj.label}에 '${item.name}' 추가 완료!`, 'success');
       renderApp();
     }
 
-    function movePlaceInDay(dayNumber, placeUid, direction) {
+    async function movePlaceInDay(dayNumber, placeUid, direction) {
       const trip = getCurrentTrip();
       if (!trip) return;
       const dayObj = trip.days.find(d => d.dayNumber === dayNumber);
@@ -591,12 +725,12 @@ html_code = r"""<!DOCTYPE html>
       dayObj.places[idx] = dayObj.places[targetIdx];
       dayObj.places[targetIdx] = temp;
 
-      saveTrips(trips);
+      await syncTripToSupabase(trip);
       showToast('일정 순서가 변경되었습니다.');
       renderApp();
     }
 
-    function removePlaceFromDay(dayNumber, placeUid) {
+    async function removePlaceFromDay(dayNumber, placeUid) {
       const trip = getCurrentTrip();
       if (!trip) return;
       const dayObj = trip.days.find(d => d.dayNumber === dayNumber);
@@ -606,12 +740,12 @@ html_code = r"""<!DOCTYPE html>
       if (appState.selectedPlaceUid === placeUid) {
         appState.selectedPlaceUid = dayObj.places[0]?.uid || null;
       }
-      saveTrips(trips);
+      await syncTripToSupabase(trip);
       showToast(target ? `'${target.name}' 일정이 삭제되었습니다.` : '일정이 삭제되었습니다.');
       renderApp();
     }
 
-    function toggleVotePlace(dayNumber, placeUid) {
+    async function toggleVotePlace(dayNumber, placeUid) {
       const trip = getCurrentTrip();
       if (!trip) return;
       const dayObj = trip.days.find(d => d.dayNumber === dayNumber);
@@ -627,11 +761,11 @@ html_code = r"""<!DOCTYPE html>
         place.votes.push(currentNickname);
         showToast('찬성했습니다!', 'success');
       }
-      saveTrips(trips);
+      await syncTripToSupabase(trip);
       renderApp();
     }
 
-    function updatePlaceMemo(dayNumber, placeUid, newMemo) {
+    async function updatePlaceMemo(dayNumber, placeUid, newMemo) {
       const trip = getCurrentTrip();
       if (!trip) return;
       const dayObj = trip.days.find(d => d.dayNumber === dayNumber);
@@ -640,12 +774,12 @@ html_code = r"""<!DOCTYPE html>
 
       place.memo = (newMemo || '').trim();
       place.addedBy = currentNickname;
-      saveTrips(trips);
+      await syncTripToSupabase(trip);
       showToast('메모가 저장되었습니다.', 'success');
       renderApp();
     }
 
-    function addPlaceComment(event, dayNumber, placeUid) {
+    async function addPlaceComment(event, dayNumber, placeUid) {
       event.preventDefault();
       const input = document.getElementById(`comment-input-${placeUid}`);
       const text = (input?.value || '').trim();
@@ -667,8 +801,8 @@ html_code = r"""<!DOCTYPE html>
         createdAt: timeLabel
       });
 
-      saveTrips(trips);
       if (input) input.value = '';
+      await syncTripToSupabase(trip);
       showToast('메모가 등록되었습니다.', 'success');
       renderApp();
     }
@@ -712,9 +846,22 @@ html_code = r"""<!DOCTYPE html>
           </div>
         `;
 
+      const statusDot =
+        appState.syncStatus === 'live'
+          ? 'bg-emerald-500 animate-pulse'
+          : appState.syncStatus === 'local-only'
+          ? 'bg-amber-500'
+          : 'bg-slate-400';
+      const statusBadgeClass =
+        appState.syncStatus === 'live'
+          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+          : appState.syncStatus === 'local-only'
+          ? 'bg-amber-50 text-amber-700 border border-amber-200'
+          : 'bg-slate-100 text-slate-600';
+
       return `
         <div class="flex-1 flex flex-col bg-slate-50/60">
-          <header class="px-5 pt-5 pb-4 bg-white border-b border-slate-100 sticky top-0 z-20">
+          <header class="px-5 pt-5 pb-4 bg-white border-b border-slate-100 sticky top-0 z-20 space-y-2.5">
             <div class="flex items-center justify-between gap-2">
               <button onclick="openNicknameModal()" class="flex items-center gap-2.5 text-left group">
                 <span class="w-9 h-9 rounded-full bg-indigo-600 text-white text-xs font-extrabold flex items-center justify-center shadow-sm">${escapeHtml(getInitials(currentNickname))}</span>
@@ -727,6 +874,13 @@ html_code = r"""<!DOCTYPE html>
                 <button onclick="openNicknameModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">닉네임</button>
                 <button onclick="openCreateTripModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">+ 새 여행</button>
               </div>
+            </div>
+            <div class="flex items-center justify-between">
+              <span id="sync-status-badge" class="${statusBadgeClass} px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1">
+                <span class="w-1.5 h-1.5 rounded-full ${statusDot}"></span>
+                <span>${escapeHtml(appState.syncMessage)}</span>
+              </span>
+              <button onclick="fetchTripsFromSupabase(false)" class="text-[11px] font-bold text-indigo-600 hover:underline">새로고침</button>
             </div>
           </header>
 
@@ -1392,10 +1546,12 @@ html_code = r"""<!DOCTYPE html>
       }
     });
 
-    window.onload = function () {
-      trips = loadTrips();
+    window.onload = async function () {
+      trips = loadLocalTrips();
       currentNickname = getNickname();
       renderApp();
+      await fetchTripsFromSupabase(true);
+      subscribeToSupabaseRealtime();
     };
   </script>
 </body>
@@ -1411,8 +1567,6 @@ with open("index.html", "r", encoding="utf-8") as check_f:
 scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", written, flags=re.S | re.I)
 print("Written bytes:", len(written))
 print("Lines:", len(written.splitlines()))
-print("First line:", repr(written.splitlines()[0]))
-print("Last line:", repr(written.splitlines()[-1]))
 print("Script blocks:", len(scripts))
 for i, s in enumerate(scripts):
     if s.strip():
