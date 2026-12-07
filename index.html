@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+html_code = """<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
@@ -109,6 +109,66 @@
 
     const DESTINATION_PRESETS = [
       {
+        key: 'daejeon',
+        keywords: ['대전', '관저', '관저1동', '서구'],
+        label: '대전',
+        center: { lat: 36.3195, lng: 127.3385 },
+        places: [
+          {
+            id: 'rec-dj-gwanjeo1',
+            name: '관저1동 출발지',
+            category: '출발지/생활권',
+            area: '서구 관저1동',
+            description: '대전 서구 관저1동 출발 지점 (여행 시작 위치)',
+            rating: 4.7,
+            reviewCount: 120,
+            reservable: false,
+            lat: 36.3195,
+            lng: 127.3385,
+            note: '관저1동에서 출발'
+          },
+          {
+            id: 'rec-dj-gwanjeo-rodeo',
+            name: '관저동 카페거리',
+            category: '카페/거리',
+            area: '서구 관저동',
+            description: '관저동 일대 카페와 식당이 모여 있는 지역 상권',
+            rating: 4.6,
+            reviewCount: 245,
+            reservable: false,
+            lat: 36.3182,
+            lng: 127.3412,
+            note: '출발 전 커피/간식'
+          },
+          {
+            id: 'rec-dj-daejeon-station',
+            name: '대전역',
+            category: '교통/출발지',
+            area: '동구 정동',
+            description: '기차 및 광역 이동 거점으로 활용하기 좋은 대전 대표 역',
+            rating: 4.6,
+            reviewCount: 680,
+            reservable: true,
+            lat: 36.3325,
+            lng: 127.4342,
+            note: '대전 이동 거점'
+          },
+          {
+            id: 'rec-dj-seongsimdang',
+            name: '성심당 본점',
+            category: '베이커리/맛집',
+            area: '중구 은행동',
+            description: '대전의 대표적인 베이커리 명소',
+            rating: 4.9,
+            reviewCount: 1950,
+            reservable: false,
+            lat: 36.3276,
+            lng: 127.4272,
+            note: '빵 포장 & 간식'
+          }
+        ]
+      },
+      {
         key: 'gyeongju',
         keywords: ['경주'],
         label: '경주',
@@ -188,6 +248,11 @@
         .replace(/"/g, '&quot;');
     }
 
+    function isModalOpen() {
+      const root = document.getElementById('modal-root');
+      return Boolean(root && !root.classList.contains('hidden'));
+    }
+
     function showToast(message) {
       const container = document.getElementById('toast-container');
       if (!container) return;
@@ -239,6 +304,7 @@
       fabExpanded: false,
       searchTab: 'recommended',
       searchQuery: '',
+      customPlaces: [],
       mySavedPlaces: INITIAL_MY_PLACES.slice(),
       trips: [],
       daysByTrip: {},
@@ -301,7 +367,7 @@
           if (inviteTripId) {
             await acceptInviteIfPresent(inviteTripId, inviteToken);
           }
-          await refreshAllWorkspaceData({ tripIdHint: inviteTripId });
+          await refreshAllWorkspaceData({ tripIdHint: inviteTripId, forceRender: true });
           subscribeRealtime();
         } else {
           teardownRealtime();
@@ -311,7 +377,7 @@
           appState.membersByTrip = {};
           appState.pendingInvites = [];
           appState.activeView = 'trips';
-          renderApp();
+          renderApp({ forceMapReset: true });
         }
       });
 
@@ -319,7 +385,7 @@
         if (inviteTripId) {
           await acceptInviteIfPresent(inviteTripId, inviteToken);
         }
-        await refreshAllWorkspaceData({ tripIdHint: inviteTripId });
+        await refreshAllWorkspaceData({ tripIdHint: inviteTripId, forceRender: true });
         subscribeRealtime();
       } else {
         renderApp();
@@ -463,7 +529,15 @@
         showToast('데이터 동기화 중 오류가 발생했습니다. 테이블/권한 설정을 확인하세요.');
       } finally {
         appState.loadingData = false;
-        renderApp({ preserveSearchFocus: true });
+        const modalVisible = isModalOpen();
+        if (appState.activeView === 'search') {
+          if (!modalVisible) {
+            refreshSearchResults();
+            syncSearchMapMarkers();
+          }
+        } else if (opts.forceRender || !modalVisible) {
+          renderApp({ preserveSearchFocus: true, forceMapReset: Boolean(opts.forceMapReset) });
+        }
       }
     }
 
@@ -505,10 +579,17 @@
         .subscribe();
 
       pollingTimer = setInterval(() => {
-        if (supabaseClient && currentUser && !appState.loadingData && document.visibilityState === 'visible') {
+        if (
+          supabaseClient &&
+          currentUser &&
+          !appState.loadingData &&
+          !isModalOpen() &&
+          appState.activeView !== 'search' &&
+          document.visibilityState === 'visible'
+        ) {
           refreshAllWorkspaceData();
         }
-      }, 6000);
+      }, 15000);
     }
 
     async function handleEmailAuthSubmit(e) {
@@ -598,6 +679,7 @@
     function detectMatchedDestinations(trip, day = null) {
       const sources = [];
       if (trip?.title) sources.push(trip.title);
+      if (appState.searchQuery) sources.push(appState.searchQuery);
       if (day) {
         getDayItems(day.id).forEach(it => {
           if (it.name) sources.push(it.name);
@@ -614,15 +696,19 @@
       const primary = matched[0];
       let center = { ...primary.center };
       const firstPlace = day ? getDayItems(day.id).find(i => i.item_type === 'place' && typeof i.lat === 'number' && typeof i.lng === 'number') : null;
-      if (firstPlace && !(trip?.title || '').includes(primary.label)) {
+      if (firstPlace && !(trip?.title || '').includes(primary.label) && !(appState.searchQuery || '').trim()) {
         center = { lat: firstPlace.lat, lng: firstPlace.lng };
       }
+      const baseRecommended = matched.flatMap(m => m.places);
+      const matchedCustom = (appState.customPlaces || []).filter(cp =>
+        matched.some(m => m.keywords.some(k => `${cp.name || ''} ${cp.area || ''} ${cp.category || ''}`.includes(k)))
+      );
       return {
         matched,
         primary,
         label: matched.map(m => m.label).join('·'),
         center,
-        recommendedPlaces: matched.flatMap(m => m.places)
+        recommendedPlaces: [...matchedCustom, ...baseRecommended]
       };
     }
 
@@ -985,20 +1071,27 @@
       `;
     }
 
-    function renderPlaceSearchScreen() {
-      const trip = getActiveTrip();
-      const day = getActiveDay(trip);
-      const ctx = getDestinationContext(trip, day);
-      const source = appState.searchTab === 'mine' ? appState.mySavedPlaces : ctx.recommendedPlaces;
-      const q = (appState.searchQuery || '').trim().toLowerCase();
-      const filtered = q
-        ? source.filter(p =>
-            p.name.toLowerCase().includes(q) ||
-            (p.category || '').toLowerCase().includes(q) ||
-            (p.area || '').toLowerCase().includes(q)
-          )
-        : source;
+    function buildCustomPlaceBannerHtml(q, ctx) {
+      const trimmed = (q || '').trim();
+      const suggestedName = trimmed || `${ctx.label} 세부 지점`;
+      return `
+        <div id="custom-place-banner" class="mx-4 mt-2.5 mb-1 rounded-2xl bg-indigo-50/80 border border-indigo-100 p-3 flex items-center justify-between gap-2.5">
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-indigo-950 truncate">
+              ${trimmed ? `"${escapeHtml(trimmed)}" 세부 지점 직접 추가` : '원하는 세부 지점 직접 추가'}
+            </div>
+            <div class="text-[11px] text-indigo-700 mt-0.5 truncate">
+              목록에 없어도 이름·구역·좌표를 지정해 일정이나 추천 목록에 바로 넣을 수 있습니다.
+            </div>
+          </div>
+          <button type="button" onclick="openCustomPlaceModal('${escapeHtml(suggestedName)}')" class="px-3 py-1.5 rounded-xl bg-[#4f46e5] hover:bg-[#4338ca] text-white text-xs font-bold shrink-0">
+            + 직접 추가
+          </button>
+        </div>
+      `;
+    }
 
+    function buildSearchResultsHtml(filtered, q, ctx) {
       const listHtml = filtered.map(place => `
         <div class="flex items-center justify-between gap-3 py-3.5 border-b border-gray-100">
           <div class="min-w-0">
@@ -1012,6 +1105,36 @@
         </div>
       `).join('');
 
+      const trimmed = (q || '').trim();
+      const emptyActionHtml = `
+        <div class="text-center py-8 space-y-2.5">
+          <div class="text-sm text-gray-400">
+            ${trimmed ? `"${escapeHtml(trimmed)}"에 일치하는 기본 항목이 없습니다.` : '일치하는 장소가 없습니다.'}
+          </div>
+          <button type="button" onclick="openCustomPlaceModal('${escapeHtml(trimmed || '')}')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+            <span>+ "${escapeHtml(trimmed || `${ctx.label} 세부 지점`)}" 세부 지점으로 추가</span>
+          </button>
+        </div>
+      `;
+
+      return listHtml || emptyActionHtml;
+    }
+
+    function renderPlaceSearchScreen() {
+      const trip = getActiveTrip();
+      const day = getActiveDay(trip);
+      const ctx = getDestinationContext(trip, day);
+      const source = appState.searchTab === 'mine' ? appState.mySavedPlaces : ctx.recommendedPlaces;
+      const q = (appState.searchQuery || '').trim().toLowerCase();
+      const filtered = q
+        ? source.filter(p =>
+            p.name.toLowerCase().includes(q) ||
+            (p.category || '').toLowerCase().includes(q) ||
+            (p.area || '').toLowerCase().includes(q) ||
+            (p.description || '').toLowerCase().includes(q)
+          )
+        : source;
+
       return `
         <div class="flex-1 flex flex-col bg-white">
           <header class="sticky top-0 z-20 bg-white px-3 h-14 flex items-center gap-2.5 border-b border-gray-100">
@@ -1021,8 +1144,11 @@
               </svg>
             </button>
             <div class="flex-1 flex items-center bg-gray-100 rounded-xl px-3 py-2">
-              <input id="place-search-input" type="text" value="${escapeHtml(appState.searchQuery || '')}" oninput="handleSearchInput(this.value, event)" placeholder="${escapeHtml(ctx.label)} 장소 검색" class="w-full bg-transparent text-[13.5px] text-gray-900 placeholder-gray-400 focus:outline-none" />
+              <input id="place-search-input" type="text" value="${escapeHtml(appState.searchQuery || '')}" oninput="handleSearchInput(this.value, event)" placeholder="${escapeHtml(ctx.label)} · 관저1동 장소 검색" class="w-full bg-transparent text-[13.5px] text-gray-900 placeholder-gray-400 focus:outline-none" />
             </div>
+            <button type="button" onclick="openCustomPlaceModal(document.getElementById('place-search-input')?.value || '')" class="px-2.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold shrink-0">
+              + 세부지점
+            </button>
           </header>
 
           <div class="relative w-full h-[215px] shrink-0 overflow-hidden bg-[#dceff8]">
@@ -1030,23 +1156,157 @@
           </div>
 
           <div class="grid grid-cols-2 border-b border-gray-200 bg-white">
-            <button type="button" onclick="appState.searchTab='recommended'; renderApp();" class="py-3 text-[13.5px] font-bold relative ${appState.searchTab === 'recommended' ? 'text-gray-900' : 'text-gray-400'}">
+            <button type="button" onclick="appState.searchTab='recommended'; renderApp({ forceMapReset: true });" class="py-3 text-[13.5px] font-bold relative ${appState.searchTab === 'recommended' ? 'text-gray-900' : 'text-gray-400'}">
               ${escapeHtml(day?.label || 'Day 1')} 추천 (${escapeHtml(ctx.label)})
               ${appState.searchTab === 'recommended' ? '<span class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-gray-900"></span>' : ''}
             </button>
-            <button type="button" onclick="appState.searchTab='mine'; renderApp();" class="py-3 text-[13.5px] font-bold relative ${appState.searchTab === 'mine' ? 'text-gray-900' : 'text-gray-400'}">
+            <button type="button" onclick="appState.searchTab='mine'; renderApp({ forceMapReset: true });" class="py-3 text-[13.5px] font-bold relative ${appState.searchTab === 'mine' ? 'text-gray-900' : 'text-gray-400'}">
               나만의 장소
               ${appState.searchTab === 'mine' ? '<span class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-gray-900"></span>' : ''}
             </button>
           </div>
 
           <div id="external-search-links">${externalLinks(appState.searchQuery || ctx.label)}</div>
-          <p class="px-4 text-xs text-gray-500">추천 목록은 예시 데이터입니다. 지도를 클릭해 원하는 좌표도 바로 추가할 수 있습니다.</p>
+          <div id="custom-place-banner">${buildCustomPlaceBannerHtml(appState.searchQuery, ctx).replace(/^<div id="custom-place-banner"[^>]*>|<\/div>$/g, '')}</div>
+          <p class="px-4 pt-1 text-xs text-gray-500">추천 목록은 예시 데이터입니다. 지도를 클릭하거나 <strong>+ 직접 추가</strong>로 세부 지점을 바로 넣을 수 있습니다.</p>
           <div id="search-results" class="px-4 pb-8 flex-1 bg-white">
-            ${listHtml || '<div class="text-center py-12 text-sm text-gray-400">일치하는 장소가 없습니다.</div>'}
+            ${buildSearchResultsHtml(filtered, appState.searchQuery, ctx)}
           </div>
         </div>
       `;
+    }
+
+    function openCustomPlaceModal(prefillName = '') {
+      const ctx = getDestinationContext();
+      const mapInst = leafletMaps.get('search-map-canvas') || leafletMaps.get('detail-map-canvas');
+      const center = mapInst ? mapInst.getCenter() : ctx.center;
+      const defaultLat = Number.isFinite(center?.lat) ? center.lat.toFixed(6) : ctx.center.lat.toFixed(6);
+      const defaultLng = Number.isFinite(center?.lng) ? center.lng.toFixed(6) : ctx.center.lng.toFixed(6);
+
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-extrabold text-gray-900">세부 지점 직접 추가</h3>
+          <button type="button" onclick="closeModal()" class="text-gray-400 hover:text-gray-700 text-xl">×</button>
+        </div>
+        <p class="text-[11.5px] text-gray-500 mb-3">현재 지도 중심 좌표가 기본 입력되어 있습니다. 출발지나 원하는 세부 지점 이름을 입력하세요.</p>
+        <form onsubmit="handleCustomPlaceSubmit(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">세부 지점 이름 *</label>
+            <input id="custom-place-name" type="text" required maxlength="160" value="${escapeHtml(prefillName)}" placeholder="예: 관저1동 출발 · 구봉마을 / 대전역" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">구분/카테고리</label>
+              <input id="custom-place-category" type="text" value="출발지/세부지점" placeholder="출발지, 카페, 맛집 등" class="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">지역/동</label>
+              <input id="custom-place-area" type="text" value="${escapeHtml(ctx.label === '대전' ? '대전 서구 관저1동' : ctx.label)}" placeholder="예: 서구 관저1동" class="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">메모 (선택)</label>
+            <input id="custom-place-note" type="text" placeholder="예: 오전 8시 출발 집결" class="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">위도 (lat)</label>
+              <input id="custom-place-lat" type="number" step="any" required value="${defaultLat}" class="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">경도 (lng)</label>
+              <input id="custom-place-lng" type="number" step="any" required value="${defaultLng}" class="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs" />
+            </div>
+          </div>
+          <label class="flex items-center gap-2 text-xs font-semibold text-gray-700 pt-1">
+            <input id="custom-place-save-preset" type="checkbox" checked class="rounded border-gray-300 text-indigo-600" />
+            <span>추천·검색 목록에도 저장해 다음에도 빠르게 선택</span>
+          </label>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button type="submit" data-prepend="true" class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+              출발지(1번)로 추가
+            </button>
+            <button type="submit" data-prepend="false" class="py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold">
+              일정 끝에 추가
+            </button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function handleCustomPlaceSubmit(e) {
+      e.preventDefault();
+      const trip = getActiveTrip();
+      const day = getActiveDay(trip);
+      if (!trip || !day || !supabaseClient) return;
+
+      const name = (document.getElementById('custom-place-name')?.value || '').trim();
+      const category = (document.getElementById('custom-place-category')?.value || '세부지점').trim();
+      const area = (document.getElementById('custom-place-area')?.value || '').trim();
+      const note = (document.getElementById('custom-place-note')?.value || '').trim();
+      const lat = Number(document.getElementById('custom-place-lat')?.value);
+      const lng = Number(document.getElementById('custom-place-lng')?.value);
+      const saveToList = Boolean(document.getElementById('custom-place-save-preset')?.checked);
+      const prependAsStart = e.submitter?.dataset?.prepend === 'true';
+
+      if (!name || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+        showToast('이름과 올바른 좌표를 입력해 주세요.');
+        return;
+      }
+
+      if (saveToList) {
+        const customEntry = {
+          id: `custom-${uuid()}`,
+          name,
+          category,
+          area,
+          description: `${area ? area + ' · ' : ''}직접 추가한 세부 지점`,
+          rating: 4.8,
+          reviewCount: 1,
+          reservable: false,
+          lat,
+          lng,
+          note
+        };
+        appState.customPlaces.unshift(customEntry);
+        appState.mySavedPlaces.unshift(customEntry);
+      }
+
+      const currentItems = getDayItems(day.id);
+      const minOrder = currentItems.reduce((m, it) => Math.min(m, it.sort_order ?? 10), 10);
+      const maxOrder = currentItems.reduce((m, it) => Math.max(m, it.sort_order ?? 0), 0);
+      const nextSortOrder = prependAsStart ? minOrder - 10 : maxOrder + 10;
+
+      const { error } = await supabaseClient.from('schedule_items').insert({
+        id: uuid(),
+        trip_id: trip.id,
+        day_id: day.id,
+        item_type: 'place',
+        name,
+        category,
+        area,
+        reservable: false,
+        note,
+        memo_text: '',
+        lat,
+        lng,
+        sort_order: nextSortOrder,
+        version: 1,
+        updated_by: getCurrentActorLabel(),
+        updated_at: new Date().toISOString()
+      });
+
+      if (error) {
+        showToast('세부 지점 추가 실패: ' + error.message);
+        return;
+      }
+
+      await supabaseClient.from('trips').update({ updated_at: new Date().toISOString() }).eq('id', trip.id);
+      closeModal();
+      appState.activeView = 'detail';
+      appState.searchQuery = '';
+      await refreshAllWorkspaceData({ forceRender: true, forceMapReset: true });
+      showToast(`"${name}" 세부 지점이 ${day.label}에 추가되었습니다.`);
     }
 
     function openTripDetail(tripId) {
@@ -1056,26 +1316,26 @@
       appState.fabExpanded = false;
       const days = appState.daysByTrip[tripId] || [];
       appState.activeDayId = days[0]?.id || null;
-      renderApp();
+      renderApp({ forceMapReset: true });
     }
 
     function backToTripsList() {
       appState.activeView = 'trips';
       appState.isEditMode = false;
       appState.fabExpanded = false;
-      renderApp();
+      renderApp({ forceMapReset: true });
     }
 
     function backToTripDetail() {
       appState.activeView = 'detail';
       appState.searchQuery = '';
-      renderApp();
+      renderApp({ forceMapReset: true });
     }
 
     function selectDayById(dayId) {
       appState.activeDayId = dayId;
       appState.isEditMode = false;
-      renderApp();
+      renderApp({ forceMapReset: true });
     }
 
     function toggleEditMode() {
@@ -1092,7 +1352,7 @@
       appState.activeView = 'search';
       appState.searchTab = tab;
       appState.searchQuery = '';
-      renderApp();
+      renderApp({ forceMapReset: true });
     }
 
     // --- 충돌 방지 핵심: 장소·메모 개별 항목 CRUD ---
@@ -1115,7 +1375,7 @@
         return;
       }
       appState.activeDayId = newDay.id;
-      await refreshAllWorkspaceData();
+      await refreshAllWorkspaceData({ forceRender: true, forceMapReset: true });
       showToast(`Day ${nextNum}이 추가되었습니다.`);
     }
 
@@ -1124,7 +1384,10 @@
       const day = getActiveDay(trip);
       if (!trip || !day || !supabaseClient) return;
       const ctx = getDestinationContext(trip, day);
-      const found = ctx.recommendedPlaces.find(p => p.id === placeId) || appState.mySavedPlaces.find(p => p.id === placeId);
+      const found =
+        ctx.recommendedPlaces.find(p => p.id === placeId) ||
+        appState.mySavedPlaces.find(p => p.id === placeId) ||
+        appState.customPlaces.find(p => p.id === placeId);
       if (!found) return;
 
       const currentItems = getDayItems(day.id);
@@ -1157,7 +1420,7 @@
       await supabaseClient.from('trips').update({ updated_at: new Date().toISOString() }).eq('id', trip.id);
       appState.activeView = 'detail';
       appState.searchQuery = '';
-      await refreshAllWorkspaceData();
+      await refreshAllWorkspaceData({ forceRender: true, forceMapReset: true });
       showToast(`"${found.name}"이(가) ${day.label}에 추가되었습니다.`);
     }
 
@@ -1209,7 +1472,7 @@
         return;
       }
       closeModal();
-      await refreshAllWorkspaceData();
+      await refreshAllWorkspaceData({ forceRender: true });
       showToast('메모가 추가되었습니다.');
     }
 
@@ -1258,13 +1521,13 @@
       }
 
       if (!data || data.length === 0) {
-        await refreshAllWorkspaceData();
+        await refreshAllWorkspaceData({ forceRender: true });
         showToast('다른 사람이 먼저 이 메모를 수정했습니다. 최신 내용을 불러왔으니 확인 후 다시 저장해 주세요.');
         return;
       }
 
       closeModal();
-      await refreshAllWorkspaceData();
+      await refreshAllWorkspaceData({ forceRender: true });
       showToast('메모가 저장되었습니다.');
     }
 
@@ -1313,13 +1576,13 @@
       }
 
       if (!data || data.length === 0) {
-        await refreshAllWorkspaceData();
+        await refreshAllWorkspaceData({ forceRender: true });
         showToast('다른 사람이 먼저 이 장소를 수정했습니다. 최신 내용을 불러왔습니다.');
         return;
       }
 
       closeModal();
-      await refreshAllWorkspaceData();
+      await refreshAllWorkspaceData({ forceRender: true });
       showToast('장소 메모가 저장되었습니다.');
     }
 
@@ -1351,7 +1614,7 @@
         }).eq('id', swapItem.id)
       ]);
 
-      await refreshAllWorkspaceData();
+      await refreshAllWorkspaceData({ forceRender: true, forceMapReset: true });
       showToast('항목 순서가 저장되었습니다.');
     }
 
@@ -1362,7 +1625,7 @@
         showToast('삭제 실패: ' + error.message);
         return;
       }
-      await refreshAllWorkspaceData();
+      await refreshAllWorkspaceData({ forceRender: true, forceMapReset: true });
       showToast('항목이 삭제되었습니다.');
     }
 
@@ -1384,7 +1647,7 @@
         appState.activeView = 'trips';
       }
 
-      await refreshAllWorkspaceData();
+      await refreshAllWorkspaceData({ forceRender: true, forceMapReset: true });
       showToast('여행 일정이 삭제되었습니다.');
     }
 
@@ -1397,7 +1660,7 @@
         <form onsubmit="handleCreateTripSubmit(event)" class="space-y-3.5">
           <div>
             <label class="block text-xs font-bold text-gray-700 mb-1">여행 이름</label>
-            <input id="new-trip-title" type="text" required placeholder="예: 경주 2박3일 여행" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm" />
+            <input id="new-trip-title" type="text" required placeholder="예: 대전 출발 경주 2박3일 여행" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm" />
           </div>
           <div class="grid grid-cols-2 gap-2.5">
             <div>
@@ -1460,7 +1723,7 @@
       closeModal();
       appState.activeTripId = tripId;
       appState.activeView = 'detail';
-      await refreshAllWorkspaceData({ tripIdHint: tripId });
+      await refreshAllWorkspaceData({ tripIdHint: tripId, forceRender: true, forceMapReset: true });
       showToast(`"${title}" 여행이 만들어졌습니다!`);
     }
 
@@ -1551,7 +1814,7 @@
 
     async function acceptInviteById(tripId, token) {
       await acceptInviteIfPresent(tripId, token);
-      await refreshAllWorkspaceData({ tripIdHint: tripId });
+      await refreshAllWorkspaceData({ tripIdHint: tripId, forceRender: true, forceMapReset: true });
     }
 
     function copyText(text) {
@@ -1674,6 +1937,7 @@ alter publication supabase_realtime add table public.trips, public.trip_members,
     let imeComposing = false;
     let pendingRender = false;
     const leafletMaps = new Map();
+    const mapMarkerLayers = new Map();
 
     document.addEventListener('compositionstart', () => { imeComposing = true; }, true);
     document.addEventListener('compositionend', e => {
@@ -1691,17 +1955,35 @@ alter publication supabase_realtime add table public.trips, public.trip_members,
       appState.searchQuery = val;
       if (imeComposing || event?.isComposing) return;
       refreshSearchResults();
+      syncSearchMapMarkers();
     }
 
     function refreshSearchResults() {
       if (appState.activeView !== 'search' || imeComposing) return;
-      const tpl = document.createElement('template');
-      tpl.innerHTML = renderPlaceSearchScreen();
-      for (const id of ['search-results', 'external-search-links']) {
-        const target = document.getElementById(id);
-        const src = tpl.content.querySelector('#' + id);
-        if (target && src) target.innerHTML = src.innerHTML;
+      const trip = getActiveTrip();
+      const day = getActiveDay(trip);
+      const ctx = getDestinationContext(trip, day);
+      const source = appState.searchTab === 'mine' ? appState.mySavedPlaces : ctx.recommendedPlaces;
+      const q = (appState.searchQuery || '').trim().toLowerCase();
+      const filtered = q
+        ? source.filter(p =>
+            p.name.toLowerCase().includes(q) ||
+            (p.category || '').toLowerCase().includes(q) ||
+            (p.area || '').toLowerCase().includes(q) ||
+            (p.description || '').toLowerCase().includes(q)
+          )
+        : source;
+
+      const linksEl = document.getElementById('external-search-links');
+      if (linksEl) linksEl.innerHTML = externalLinks(appState.searchQuery || ctx.label);
+
+      const bannerEl = document.getElementById('custom-place-banner');
+      if (bannerEl) {
+        bannerEl.innerHTML = buildCustomPlaceBannerHtml(appState.searchQuery, ctx).replace(/^<div id="custom-place-banner"[^>]*>|<\/div>$/g, '');
       }
+
+      const resultsEl = document.getElementById('search-results');
+      if (resultsEl) resultsEl.innerHTML = buildSearchResultsHtml(filtered, appState.searchQuery, ctx);
     }
 
     function externalLinks(query) {
@@ -1709,45 +1991,105 @@ alter publication supabase_realtime add table public.trips, public.trip_members,
       return `<div class="map-links"><a href="https://map.naver.com/p/search/${q}" target="_blank" rel="noopener noreferrer">네이버 지도 검색 ↗</a><a href="https://www.google.com/maps/search/?api=1&amp;query=${q}" target="_blank" rel="noopener noreferrer">구글 지도 검색 ↗</a></div>`;
     }
 
-    function disposeMaps() {
-      for (const map of leafletMaps.values()) {
-        try { map.remove(); } catch {}
+    function disposeMapById(id) {
+      const layer = mapMarkerLayers.get(id);
+      if (layer) {
+        try { layer.clearLayers(); } catch {}
+        mapMarkerLayers.delete(id);
       }
-      leafletMaps.clear();
+      const map = leafletMaps.get(id);
+      if (map) {
+        try { map.remove(); } catch {}
+        leafletMaps.delete(id);
+      }
     }
 
-    function renderDetailMap() {
-      renderLeafletMap('detail-map-canvas', getNumberedPlaces(getActiveDay()), true);
+    function disposeMaps(keepIds = []) {
+      for (const id of Array.from(leafletMaps.keys())) {
+        if (!keepIds.includes(id)) {
+          disposeMapById(id);
+        }
+      }
     }
 
-    function renderSearchMap() {
-      const ctx = getDestinationContext();
-      const list = appState.searchTab === 'mine' ? appState.mySavedPlaces : ctx.recommendedPlaces;
-      renderLeafletMap('search-map-canvas', list.map((p, i) => ({ ...p, orderNumber: i + 1 })), false);
-    }
-
-    function renderLeafletMap(id, places, connect) {
+    function ensureLeafletMap(id, fallbackCenter) {
       const el = document.getElementById(id);
-      if (!el) return;
+      if (!el) return null;
       if (!(settings.cartoApiKey || '').trim()) {
+        disposeMapById(id);
         el.innerHTML = '<div style="padding:18px;background:#eef2ff;height:100%;font-size:13px;">CARTO 키를 설정해 주세요.</div>';
-        return;
+        return null;
       }
       if (!window.L) {
+        disposeMapById(id);
         el.innerHTML = '<div style="padding:18px;font-size:13px;">지도를 불러오지 못했습니다.</div>';
-        return;
+        return null;
       }
+
+      let map = leafletMaps.get(id);
+      const isAttached = map && map.getContainer && map.getContainer() === el;
+      if (!isAttached) {
+        disposeMapById(id);
+        el.innerHTML = '';
+        map = L.map(el).setView([fallbackCenter.lat, fallbackCenter.lng], 13);
+        leafletMaps.set(id, map);
+
+        L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=' + encodeURIComponent(settings.cartoApiKey.trim()), {
+          maxZoom: 20,
+          attribution: '&copy; OpenStreetMap &copy; CARTO'
+        }).addTo(map);
+
+        const overlay = L.layerGroup().addTo(map);
+        mapMarkerLayers.set(id, overlay);
+
+        map.on('click', e => openMapPlaceModal(e.latlng.lat, e.latlng.lng));
+      }
+
+      setTimeout(() => {
+        try { map.invalidateSize(); } catch {}
+      }, 50);
+
+      return map;
+    }
+
+    function renderDetailMap(recenter = false) {
+      renderLeafletMap('detail-map-canvas', getNumberedPlaces(getActiveDay()), true, recenter);
+    }
+
+    function syncSearchMapMarkers() {
       const ctx = getDestinationContext();
+      const source = appState.searchTab === 'mine' ? appState.mySavedPlaces : ctx.recommendedPlaces;
+      const q = (appState.searchQuery || '').trim().toLowerCase();
+      const filtered = q
+        ? source.filter(p =>
+            p.name.toLowerCase().includes(q) ||
+            (p.category || '').toLowerCase().includes(q) ||
+            (p.area || '').toLowerCase().includes(q) ||
+            (p.description || '').toLowerCase().includes(q)
+          )
+        : source;
+      const shouldRecenter = Boolean(q && filtered.length > 0);
+      renderLeafletMap('search-map-canvas', filtered.map((p, i) => ({ ...p, orderNumber: i + 1 })), false, shouldRecenter);
+    }
+
+    function renderSearchMap(recenter = false) {
+      const ctx = getDestinationContext();
+      const list = appState.searchTab === 'mine' ? appState.mySavedPlaces : ctx.recommendedPlaces;
+      renderLeafletMap('search-map-canvas', list.map((p, i) => ({ ...p, orderNumber: i + 1 })), false, recenter);
+    }
+
+    function renderLeafletMap(id, places, connect, shouldFitOrCenter = true) {
+      const ctx = getDestinationContext();
+      const map = ensureLeafletMap(id, ctx.center);
+      if (!map) return;
+
+      const overlay = mapMarkerLayers.get(id);
+      if (!overlay) return;
+      overlay.clearLayers();
+
       const valid = (places || []).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng));
-      const map = L.map(el).setView([ctx.center.lat, ctx.center.lng], 13);
-      leafletMaps.set(id, map);
-
-      L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=' + encodeURIComponent(settings.cartoApiKey.trim()), {
-        maxZoom: 20,
-        attribution: '&copy; OpenStreetMap &copy; CARTO'
-      }).addTo(map);
-
       const points = [];
+
       valid.forEach((p, i) => {
         points.push([p.lat, p.lng]);
         const color = PIN_COLORS[i % PIN_COLORS.length];
@@ -1759,30 +2101,42 @@ alter publication supabase_realtime add table public.trips, public.trip_members,
             iconSize: [28, 28],
             iconAnchor: [14, 14]
           })
-        }).addTo(map);
+        });
         marker.bindPopup(`<strong>${escapeHtml(p.name)}</strong>${externalLinks(p.name)}`);
+        overlay.addLayer(marker);
       });
 
       if (connect && points.length > 1) {
-        L.polyline(points, { color: '#4f46e5', weight: 3 }).addTo(map);
-      }
-      if (points.length > 0) {
-        map.fitBounds(L.latLngBounds(points), { padding: [35, 35], maxZoom: 15 });
+        overlay.addLayer(L.polyline(points, { color: '#4f46e5', weight: 3 }));
       }
 
-      map.on('click', e => openMapPlaceModal(e.latlng.lat, e.latlng.lng));
+      if (shouldFitOrCenter) {
+        if (points.length === 1) {
+          map.setView(points[0], 14);
+        } else if (points.length > 1) {
+          map.fitBounds(L.latLngBounds(points), { padding: [35, 35], maxZoom: 15 });
+        } else {
+          map.setView([ctx.center.lat, ctx.center.lng], 13);
+        }
+      }
     }
 
     function openMapPlaceModal(lat, lng) {
       const trip = getActiveTrip();
       const day = getActiveDay(trip);
       if (!trip || !day) return;
+      const ctx = getDestinationContext(trip, day);
       openModal(`
-        <h3 class="font-bold text-base mb-2">선택 위치에 장소 추가</h3>
-        <p class="text-xs text-gray-500 mb-3">${lat.toFixed(6)}, ${lng.toFixed(6)}</p>
+        <h3 class="font-bold text-base mb-1">선택 위치에 세부 지점 추가</h3>
+        <p class="text-xs text-gray-500 mb-3">좌표: ${lat.toFixed(6)}, ${lng.toFixed(6)}</p>
         <form onsubmit="handleMapPlaceSubmit(event, ${lat}, ${lng})" class="space-y-3">
-          <input id="map-place-name" type="text" required maxlength="160" placeholder="장소 이름 입력" class="w-full border border-gray-200 rounded-xl p-3 text-sm" />
-          <button type="submit" class="w-full bg-indigo-600 text-white rounded-xl p-3 text-sm font-bold">일정에 추가</button>
+          <input id="map-place-name" type="text" required maxlength="160" placeholder="예: 관저1동 출발 · 세부 지점 이름 입력" class="w-full border border-gray-200 rounded-xl p-3 text-sm" />
+          <input id="map-place-area" type="text" value="${escapeHtml(ctx.label === '대전' ? '대전 서구 관저1동' : ctx.label)}" placeholder="지역/동 (선택)" class="w-full border border-gray-200 rounded-xl p-2.5 text-xs" />
+          <input id="map-place-note" type="text" placeholder="메모 (선택)" class="w-full border border-gray-200 rounded-xl p-2.5 text-xs" />
+          <div class="grid grid-cols-2 gap-2">
+            <button type="submit" data-prepend="true" class="bg-indigo-600 text-white rounded-xl p-3 text-xs font-bold">출발지(1번)로 추가</button>
+            <button type="submit" data-prepend="false" class="bg-gray-900 text-white rounded-xl p-3 text-xs font-bold">일정 끝에 추가</button>
+          </div>
         </form>
       `);
     }
@@ -1790,12 +2144,17 @@ alter publication supabase_realtime add table public.trips, public.trip_members,
     async function handleMapPlaceSubmit(e, lat, lng) {
       e.preventDefault();
       const name = (document.getElementById('map-place-name')?.value || '').trim();
+      const area = (document.getElementById('map-place-area')?.value || '').trim();
+      const note = (document.getElementById('map-place-note')?.value || '').trim();
+      const prependAsStart = e.submitter?.dataset?.prepend === 'true';
       const trip = getActiveTrip();
       const day = getActiveDay(trip);
       if (!name || !trip || !day || !supabaseClient) return;
 
       const currentItems = getDayItems(day.id);
+      const minOrder = currentItems.reduce((m, it) => Math.min(m, it.sort_order ?? 10), 10);
       const maxOrder = currentItems.reduce((m, it) => Math.max(m, it.sort_order ?? 0), 0);
+      const nextSortOrder = prependAsStart ? minOrder - 10 : maxOrder + 10;
 
       const { error } = await supabaseClient.from('schedule_items').insert({
         id: uuid(),
@@ -1804,13 +2163,13 @@ alter publication supabase_realtime add table public.trips, public.trip_members,
         item_type: 'place',
         name,
         category: '지도 추가',
-        area: '',
+        area,
         reservable: false,
-        note: '',
+        note,
         memo_text: '',
         lat,
         lng,
-        sort_order: maxOrder + 10,
+        sort_order: nextSortOrder,
         version: 1,
         updated_by: getCurrentActorLabel(),
         updated_at: new Date().toISOString()
@@ -1823,7 +2182,7 @@ alter publication supabase_realtime add table public.trips, public.trip_members,
 
       closeModal();
       appState.activeView = 'detail';
-      await refreshAllWorkspaceData();
+      await refreshAllWorkspaceData({ forceRender: true, forceMapReset: true });
       showToast(`"${name}"이(가) 추가되었습니다.`);
     }
 
@@ -1853,7 +2212,6 @@ alter publication supabase_realtime add table public.trips, public.trip_members,
         pendingRender = true;
         return;
       }
-      disposeMaps();
       const appEl = document.getElementById('app');
       if (!appEl) return;
 
@@ -1864,16 +2222,19 @@ alter publication supabase_realtime add table public.trips, public.trip_members,
       }
 
       if (!isSupabaseConfigured() || !currentUser) {
+        disposeMaps([]);
         appEl.innerHTML = renderSetupOrLoginScreen();
         return;
       }
 
       if (appState.activeView === 'detail') {
+        disposeMaps(['detail-map-canvas']);
         appEl.innerHTML = renderTripDetailScreen();
-        renderDetailMap();
+        renderDetailMap(Boolean(options.forceMapReset));
       } else if (appState.activeView === 'search') {
+        disposeMaps(['search-map-canvas']);
         appEl.innerHTML = renderPlaceSearchScreen();
-        renderSearchMap();
+        renderSearchMap(Boolean(options.forceMapReset));
         if (options.preserveSearchFocus && prevCursor !== null) {
           const nextInput = document.getElementById('place-search-input');
           if (nextInput) {
@@ -1882,14 +2243,22 @@ alter publication supabase_realtime add table public.trips, public.trip_members,
           }
         }
       } else {
+        disposeMaps([]);
         appEl.innerHTML = renderTripsScreen();
       }
     }
 
     window.addEventListener('resize', () => {
       if (!currentUser) return;
-      if (appState.activeView === 'detail') renderDetailMap();
-      else if (appState.activeView === 'search') renderSearchMap();
+      if (appState.activeView === 'detail') {
+        const m = leafletMaps.get('detail-map-canvas');
+        if (m) m.invalidateSize();
+        else renderDetailMap(false);
+      } else if (appState.activeView === 'search') {
+        const m = leafletMaps.get('search-map-canvas');
+        if (m) m.invalidateSize();
+        else renderSearchMap(false);
+      }
     });
 
     window.onload = function () {
@@ -1898,3 +2267,9 @@ alter publication supabase_realtime add table public.trips, public.trip_members,
   </script>
 </body>
 </html>
+"""
+
+with open("index.html", "w", encoding="utf-8") as f:
+    f.write(html_code.strip() + "\n")
+
+print("Wrote index.html successfully. Length:", len(html_code))
