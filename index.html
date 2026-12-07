@@ -77,8 +77,8 @@
   <div id="toast-root" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] pointer-events-none flex flex-col items-center gap-2"></div>
 
   <script>
-    const SUPABASE_URL = 'https://wubxvxvkmrphskqqkdhp.supabase.co';
-    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind1Ynh2eHZrbXJwaHNrcXFrZGhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU3MzQ1NzAsImV4cCI6MjA5MTMxMDU3MH0.yR7M30yD8O8f5904Y4ZSMk41h75w7F5s9aD8g6h4j2k';
+    const SUPABASE_URL = 'https://snzxkbwbqlgjafanjlcm.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_m5s3dyxSIRenXYWFcB_WMw_94kbWINT';
     const TRIPS_TABLE = 'shared_trips';
 
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -238,7 +238,7 @@
       searchSelectedIndex: 0,
       searchLoading: false,
       searchError: '',
-      syncStatus: 'connecting',
+      syncStatus: 'connecting', // 'live' | 'local-only' | 'connecting'
       syncMessage: '실시간 DB 연결 중...'
     };
 
@@ -761,17 +761,52 @@
       renderApp();
     }
 
-    async function updatePlaceMemo(dayNumber, placeUid, newMemo) {
+    async function addPlaceNote(event, dayNumber, placeUid) {
+      if (event && event.preventDefault) event.preventDefault();
+      const input = document.getElementById(`note-input-${placeUid}`);
+      const text = (input?.value || '').trim();
+      if (!text) {
+        showToast('메모 내용을 입력해 주세요.', 'error');
+        return;
+      }
+
       const trip = getCurrentTrip();
-      if (!trip) return;
-      const dayObj = trip.days.find(d => d.dayNumber === dayNumber);
+      const dayObj = trip?.days.find(d => d.dayNumber === dayNumber);
       const place = dayObj?.places.find(p => p.uid === placeUid);
       if (!place) return;
 
-      place.memo = (newMemo || '').trim();
+      if (!Array.isArray(place.comments)) place.comments = [];
+      const now = new Date();
+      const timeLabel = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      // 새 메모가 댓글처럼 입력창 바로 위에 쌓이도록 맨 앞에 추가
+      place.comments.unshift({
+        id: 'c_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
+        author: currentNickname,
+        text,
+        createdAt: timeLabel
+      });
+      place.memo = text;
       place.addedBy = currentNickname;
+
+      if (input) input.value = '';
       await syncTripToSupabase(trip);
       showToast('메모가 저장되었습니다.', 'success');
+      renderApp();
+    }
+
+    async function deletePlaceNote(dayNumber, placeUid, noteId) {
+      const trip = getCurrentTrip();
+      const dayObj = trip?.days.find(d => d.dayNumber === dayNumber);
+      const place = dayObj?.places.find(p => p.uid === placeUid);
+      if (!place || !Array.isArray(place.comments)) return;
+
+      place.comments = place.comments.filter(c => c.id !== noteId);
+      place.memo = place.comments[0]?.text || '';
+      place.addedBy = currentNickname;
+
+      await syncTripToSupabase(trip);
+      showToast('메모가 삭제되었습니다.');
       renderApp();
     }
 
@@ -788,6 +823,34 @@
       await syncTripToSupabase(trip);
       const label = CATEGORY_META[newCategory].label;
       showToast(`종류가 '${label}'(으)로 변경되었습니다.`, 'success');
+      renderApp();
+    }
+
+    async function addPlaceComment(event, dayNumber, placeUid) {
+      event.preventDefault();
+      const input = document.getElementById(`comment-input-${placeUid}`);
+      const text = (input?.value || '').trim();
+      if (!text) return;
+
+      const trip = getCurrentTrip();
+      const dayObj = trip?.days.find(d => d.dayNumber === dayNumber);
+      const place = dayObj?.places.find(p => p.uid === placeUid);
+      if (!place) return;
+
+      if (!Array.isArray(place.comments)) place.comments = [];
+      const now = new Date();
+      const timeLabel = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      place.comments.push({
+        id: 'c_' + Date.now().toString(36),
+        author: currentNickname,
+        text,
+        createdAt: timeLabel
+      });
+
+      if (input) input.value = '';
+      await syncTripToSupabase(trip);
+      showToast('메모가 등록되었습니다.', 'success');
       renderApp();
     }
 
@@ -923,7 +986,39 @@
                 .map(([key, meta]) => `<option value="${key}" ${place.category === key ? 'selected' : ''}>${meta.icon} ${meta.label}</option>`)
                 .join('');
 
-              const singleMemoValue = place.memo || (comments[0]?.text || '');
+              const orderedNotes = [...comments];
+              if (orderedNotes.length === 0 && place.memo) {
+                orderedNotes.push({
+                  id: 'legacy_' + place.uid,
+                  author: place.addedBy || currentNickname,
+                  text: place.memo,
+                  createdAt: ''
+                });
+              }
+
+              const notesListHtml = orderedNotes.length
+                ? orderedNotes
+                    .map(note => {
+                      const authorName = note.author || '여행자';
+                      const canDelete = !String(note.id || '').startsWith('legacy_');
+                      return `
+                        <div class="flex items-start justify-between gap-2 text-xs bg-slate-50 border border-slate-100 px-2.5 py-2 rounded-xl">
+                          <div class="flex items-start gap-2 min-w-0 flex-1">
+                            <span class="w-5 h-5 rounded-full bg-indigo-600 text-[9px] font-bold text-white flex items-center justify-center shrink-0 mt-0.5">${escapeHtml(getInitials(authorName))}</span>
+                            <div class="min-w-0 flex-1">
+                              <div class="flex items-center gap-1.5">
+                                <span class="font-bold text-slate-800 text-[11px]">${escapeHtml(authorName)}</span>
+                                ${note.createdAt ? `<span class="text-[10px] text-slate-400">${escapeHtml(note.createdAt)}</span>` : ''}
+                              </div>
+                              <p class="text-slate-700 text-xs mt-0.5 break-words">${escapeHtml(note.text)}</p>
+                            </div>
+                          </div>
+                          ${canDelete ? `<button type="button" onclick="deletePlaceNote(${currentDay.dayNumber}, '${place.uid}', '${note.id}')" class="text-[11px] text-slate-400 hover:text-rose-600 font-bold shrink-0" title="메모 삭제">✕</button>` : ''}
+                        </div>
+                      `;
+                    })
+                    .join('')
+                : '';
 
               return `
                 <div id="place-card-${place.uid}" onclick="focusPlaceOnMap('${place.uid}')" class="p-3.5 rounded-2xl border transition cursor-pointer ${
@@ -958,12 +1053,15 @@
                     <span class="text-[11px] font-semibold text-slate-500">최근 추가: <strong class="text-slate-700">${escapeHtml(recentActor)}</strong></span>
                   </div>
 
-                  <div class="mt-2.5 pt-2.5 border-t border-slate-100" onclick="event.stopPropagation()">
-                    <label class="block text-[10px] font-bold text-slate-400 mb-1">메모</label>
-                    <div class="flex gap-1.5">
-                      <input id="memo-input-${place.uid}" type="text" value="${escapeHtml(singleMemoValue)}" placeholder="메모를 한 줄로 입력하세요" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-indigo-500" />
-                      <button onclick="updatePlaceMemo(${currentDay.dayNumber}, '${place.uid}', document.getElementById('memo-input-${place.uid}').value)" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-bold shrink-0">저장</button>
+                  <div class="mt-2.5 pt-2.5 border-t border-slate-100 space-y-2" onclick="event.stopPropagation()">
+                    <div class="flex items-center justify-between">
+                      <label class="block text-[10px] font-bold text-slate-400">메모 (${orderedNotes.length})</label>
                     </div>
+                    ${notesListHtml ? `<div class="space-y-1.5">${notesListHtml}</div>` : ''}
+                    <form onsubmit="addPlaceNote(event, ${currentDay.dayNumber}, '${place.uid}')" class="flex gap-1.5">
+                      <input id="note-input-${place.uid}" type="text" placeholder="메모를 남기면 위에 쌓입니다" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-indigo-500" />
+                      <button type="submit" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shrink-0">저장</button>
+                    </form>
                   </div>
                 </div>
               `;
@@ -996,9 +1094,23 @@
                 </div>
               </div>
 
-              <div class="mt-2.5">
-                <div class="text-[11px] font-bold text-indigo-600">${escapeHtml(trip.destination)} · ${escapeHtml(trip.startDate)} ~ ${escapeHtml(trip.endDate)}</div>
-                <h2 class="text-base font-extrabold text-slate-900 truncate">${escapeHtml(trip.title)}</h2>
+              <div class="mt-2.5 flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-[11px] font-bold text-indigo-600">${escapeHtml(trip.destination)} · ${escapeHtml(trip.startDate)} ~ ${escapeHtml(trip.endDate)}</div>
+                  <h2 class="text-base font-extrabold text-slate-900 truncate">${escapeHtml(trip.title)}</h2>
+                </div>
+                <span id="sync-status-badge" class="${
+                  appState.syncStatus === 'live'
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : appState.syncStatus === 'local-only'
+                    ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                    : 'bg-slate-100 text-slate-600'
+                } px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 shrink-0 mt-1">
+                  <span class="w-1.5 h-1.5 rounded-full ${
+                    appState.syncStatus === 'live' ? 'bg-emerald-500 animate-pulse' : appState.syncStatus === 'local-only' ? 'bg-amber-500' : 'bg-slate-400'
+                  }"></span>
+                  <span>${escapeHtml(appState.syncMessage)}</span>
+                </span>
               </div>
             </div>
 
@@ -1351,6 +1463,7 @@
           <main class="flex-1 p-4 space-y-3 pb-24 overflow-y-auto">
             <div>
               <div id="search-map-canvas" class="w-full h-48 rounded-2xl border border-slate-200 shadow-sm overflow-hidden bg-slate-100"></div>
+
             </div>
 
             <div id="search-results-list" class="space-y-2.5"></div>
