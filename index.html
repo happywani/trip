@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+updated_html = """<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
@@ -94,9 +94,9 @@
         })
       : null;
 
-    const STORAGE_KEY = 'trip_planner_map_search_v4';
+    const STORAGE_KEY = 'trip_planner_map_search_v5';
     const NICKNAME_KEY = 'trip_planner_nickname_v3';
-    const LEGACY_KEYS = ['trip_planner_shared_v1', 'trip_planner_session_v1', 'trip_planner_clean_v3'];
+    const LEGACY_KEYS = ['trip_planner_shared_v1', 'trip_planner_session_v1', 'trip_planner_clean_v3', 'trip_planner_map_search_v4'];
 
     const METRO_REGIONS = [
       { name: '서울특별시', lat: 37.5665, lng: 126.9780 },
@@ -118,6 +118,194 @@
       { name: '제주특별자치도', lat: 33.4996, lng: 126.5312 }
     ];
 
+    const OVERSEAS_GROUPS = [
+      {
+        group: '일본',
+        areas: [
+          { sub: '간토 (관동)', name: '도쿄', lat: 35.6762, lng: 139.6503 },
+          { sub: '간토 (관동)', name: '시즈오카/이즈(아타미)', lat: 35.0960, lng: 139.0717 },
+          { sub: '간토 (관동)', name: '하코네/후지산', lat: 35.2324, lng: 139.1069 },
+          { sub: '간토 (관동)', name: '요코하마/가마쿠라/야마나시', lat: 35.4437, lng: 139.6380 },
+          { sub: '간사이 (관서)', name: '오사카', lat: 34.6937, lng: 135.5023 },
+          { sub: '간사이 (관서)', name: '교토', lat: 35.0116, lng: 135.7681 },
+          { sub: '간사이 (관서)', name: '고베', lat: 34.6901, lng: 135.1955 },
+          { sub: '간사이 (관서)', name: '와카야마/시라하마', lat: 33.6867, lng: 135.3422 },
+          { sub: '규슈', name: '후쿠오카', lat: 33.5902, lng: 130.4017 },
+          { sub: '규슈', name: '벳푸/유후인', lat: 33.2794, lng: 131.5008 },
+          { sub: '규슈', name: '사가', lat: 33.2494, lng: 130.2988 },
+          { sub: '규슈', name: '오이타', lat: 33.2382, lng: 131.6126 },
+          { sub: '규슈', name: '구마모토/나가사키', lat: 32.8031, lng: 130.7079 },
+          { sub: '규슈', name: '가고시마/미야자키', lat: 31.5966, lng: 130.5571 },
+          { sub: '규슈', name: '기타큐슈/야마구치', lat: 33.8835, lng: 130.8752 },
+          { sub: '홋카이도', name: '삿포로', lat: 43.0618, lng: 141.3545 },
+          { sub: '홋카이도', name: '후라노/비에이', lat: 43.3421, lng: 142.3832 },
+          { sub: '홋카이도', name: '아사히카와', lat: 43.7706, lng: 142.3650 },
+          { sub: '홋카이도', name: '노보리베쓰', lat: 42.4956, lng: 141.1476 },
+          { sub: '홋카이도', name: '하코다테', lat: 41.7687, lng: 140.7288 },
+          { sub: '오키나와', name: '오키나와 본섬', lat: 26.2124, lng: 127.6809 },
+          { sub: '오키나와', name: '미야코지마', lat: 24.8055, lng: 125.2811 },
+          { sub: '오키나와', name: '이시가키', lat: 24.3407, lng: 124.1555 },
+          { sub: '주부/호쿠리쿠', name: '도야마/알펜루트', lat: 36.6959, lng: 137.2137 },
+          { sub: '주부/호쿠리쿠', name: '나고야', lat: 35.1815, lng: 136.9066 },
+          { sub: '주부/호쿠리쿠', name: '다카야마', lat: 36.1461, lng: 137.2522 },
+          { sub: '주부/호쿠리쿠', name: '고마쓰', lat: 36.4046, lng: 136.4508 },
+          { sub: '동북', name: '니가타', lat: 37.9161, lng: 139.0364 },
+          { sub: '동북', name: '아오모리', lat: 40.8244, lng: 140.7400 },
+          { sub: '동북', name: '아키타/센다이', lat: 38.2682, lng: 140.8694 },
+          { sub: '주고쿠', name: '돗토리', lat: 35.5011, lng: 134.2351 },
+          { sub: '주고쿠', name: '요나고', lat: 35.4281, lng: 133.3316 },
+          { sub: '주고쿠', name: '히로시마', lat: 34.3853, lng: 132.4553 },
+          { sub: '주고쿠', name: '오카야마', lat: 34.6551, lng: 133.9195 },
+          { sub: '시코쿠', name: '다카마쓰/나오시마', lat: 34.3401, lng: 134.0434 },
+          { sub: '시코쿠', name: '마쓰야마', lat: 33.8392, lng: 132.7657 },
+          { sub: '시코쿠', name: '도쿠시마', lat: 34.0658, lng: 134.5593 },
+          { sub: '대마도', name: '대마도', lat: 34.2036, lng: 129.2889 }
+        ]
+      },
+      {
+        group: '동남아/대만/서남아',
+        areas: [
+          { sub: '태국', name: '방콕', lat: 13.7563, lng: 100.5018 },
+          { sub: '태국', name: '파타야', lat: 12.9236, lng: 100.8825 },
+          { sub: '태국', name: '푸껫/끄라비/카오락', lat: 7.8804, lng: 98.3923 },
+          { sub: '태국', name: '치앙마이/치앙라이', lat: 18.7883, lng: 98.9853 },
+          { sub: '태국', name: '아유타야', lat: 14.3692, lng: 100.5877 },
+          { sub: '태국', name: '칸차나부리', lat: 14.0227, lng: 99.5328 },
+          { sub: '태국', name: '코사무이', lat: 9.5120, lng: 100.0136 },
+          { sub: '싱가포르', name: '싱가포르', lat: 1.3521, lng: 103.8198 },
+          { sub: '몰디브', name: '몰디브', lat: 3.2028, lng: 73.2207 },
+          { sub: '필리핀', name: '보라카이', lat: 11.9674, lng: 121.9248 },
+          { sub: '필리핀', name: '세부', lat: 10.3157, lng: 123.8854 },
+          { sub: '필리핀', name: '보홀', lat: 9.8500, lng: 124.1435 },
+          { sub: '필리핀', name: '마닐라', lat: 14.5995, lng: 120.9842 },
+          { sub: '필리핀', name: '클락', lat: 15.1858, lng: 120.5600 },
+          { sub: '베트남', name: '다낭', lat: 16.0544, lng: 108.2022 },
+          { sub: '베트남', name: '나트랑', lat: 12.2388, lng: 109.1967 },
+          { sub: '베트남', name: '달랏', lat: 11.9404, lng: 108.4583 },
+          { sub: '베트남', name: '푸꾸옥', lat: 10.2899, lng: 103.9840 },
+          { sub: '베트남', name: '하노이/하롱베이', lat: 21.0285, lng: 105.8542 },
+          { sub: '베트남', name: '호치민', lat: 10.8231, lng: 106.6297 },
+          { sub: '베트남', name: '무이네(판티엣)', lat: 10.9333, lng: 108.2833 },
+          { sub: '베트남', name: '사파', lat: 22.3364, lng: 103.8438 },
+          { sub: '베트남', name: '동허이', lat: 17.4688, lng: 106.6227 },
+          { sub: '베트남', name: '후에', lat: 16.4637, lng: 107.5909 },
+          { sub: '말레이시아/브루나이', name: '코타키나발루', lat: 5.9804, lng: 116.0735 },
+          { sub: '말레이시아/브루나이', name: '쿠알라룸프르', lat: 3.1390, lng: 101.6869 },
+          { sub: '말레이시아/브루나이', name: '브루나이', lat: 4.5353, lng: 114.7277 },
+          { sub: '인도네시아', name: '발리', lat: -8.3405, lng: 115.0920 },
+          { sub: '인도네시아', name: '바탐', lat: 1.0456, lng: 104.0305 },
+          { sub: '인도네시아', name: '마나도', lat: 1.4748, lng: 124.8421 },
+          { sub: '인도네시아', name: '자카르타', lat: -6.2088, lng: 106.8456 },
+          { sub: '라오스', name: '방비엥', lat: 18.9233, lng: 102.4472 },
+          { sub: '라오스', name: '루앙프라방', lat: 19.8845, lng: 102.1350 },
+          { sub: '라오스', name: '비엔티안', lat: 17.9757, lng: 102.6331 },
+          { sub: '캄보디아', name: '시엠립(앙코르와트)', lat: 13.3671, lng: 103.8448 },
+          { sub: '대만', name: '타이베이', lat: 25.0330, lng: 121.5654 },
+          { sub: '대만', name: '타이중', lat: 24.1477, lng: 120.6736 },
+          { sub: '대만', name: '가오슝', lat: 22.6273, lng: 120.3014 },
+          { sub: '대만', name: '타이난', lat: 22.9998, lng: 120.2270 },
+          { sub: '인도', name: '인도', lat: 28.6139, lng: 77.2090 },
+          { sub: '스리랑카', name: '스리랑카', lat: 7.8731, lng: 80.7718 },
+          { sub: '네팔', name: '네팔', lat: 27.7172, lng: 85.3240 }
+        ]
+      },
+      {
+        group: '중국/홍콩/마카오/몽골/중앙아시아',
+        areas: [
+          { sub: '중앙아시아', name: '우즈베키스탄(타슈켄트)', lat: 41.2995, lng: 69.2401 },
+          { sub: '중앙아시아', name: '카자흐스탄(알마티)', lat: 43.2220, lng: 76.8512 },
+          { sub: '몽골', name: '몽골(울란바토르)', lat: 47.8864, lng: 106.9057 },
+          { sub: '홍콩/마카오', name: '홍콩', lat: 22.3193, lng: 114.1694 },
+          { sub: '홍콩/마카오', name: '마카오', lat: 22.1987, lng: 113.5439 },
+          { sub: '중국', name: '선전(심천)', lat: 22.5431, lng: 114.0579 },
+          { sub: '중국', name: '상하이(상해)', lat: 31.2304, lng: 121.4737 },
+          { sub: '중국', name: '장가계', lat: 29.1171, lng: 110.4792 },
+          { sub: '중국', name: '서안', lat: 34.3416, lng: 108.9398 },
+          { sub: '중국', name: '베이징(북경)/천진', lat: 39.9042, lng: 116.4074 },
+          { sub: '중국', name: '백두산', lat: 42.0060, lng: 128.0550 },
+          { sub: '중국', name: '귀주성 (귀양/안순)', lat: 26.6470, lng: 106.6302 },
+          { sub: '중국', name: '사천성 (청두/구채구)', lat: 30.5728, lng: 104.0668 },
+          { sub: '중국', name: '티벳', lat: 29.6500, lng: 91.1000 },
+          { sub: '중국', name: '충칭(중경)', lat: 29.4316, lng: 106.9123 },
+          { sub: '중국', name: '황산', lat: 30.1397, lng: 118.1656 },
+          { sub: '중국', name: '하얼빈/모허', lat: 45.8038, lng: 126.5350 },
+          { sub: '중국', name: '대련', lat: 38.9140, lng: 121.6147 },
+          { sub: '중국', name: '칭다오(청도)', lat: 36.0671, lng: 120.3826 },
+          { sub: '중국', name: '샤먼(하문)', lat: 24.4798, lng: 118.0894 },
+          { sub: '중국', name: '계림', lat: 25.2736, lng: 110.2900 },
+          { sub: '중국', name: '리장(여강)', lat: 26.8721, lng: 100.2299 },
+          { sub: '중국', name: '천저우(침주)', lat: 25.7702, lng: 113.0147 },
+          { sub: '중국', name: '태항산', lat: 35.7500, lng: 113.6000 },
+          { sub: '중국', name: '옌타이(연태)/웨이하이(위해)', lat: 37.4638, lng: 121.4479 },
+          { sub: '중국', name: '쿤밍(곤명)/시상반나', lat: 25.0389, lng: 102.7183 },
+          { sub: '중국', name: '하이난', lat: 20.0440, lng: 110.1999 },
+          { sub: '중국', name: '푸저우(복주)', lat: 26.0745, lng: 119.2965 },
+          { sub: '중국', name: '무이산', lat: 27.7556, lng: 118.0350 },
+          { sub: '중국', name: '무한/은시/무당산', lat: 30.5928, lng: 114.3055 }
+        ]
+      },
+      {
+        group: '괌/사이판/호주/뉴질랜드',
+        areas: [
+          { sub: '괌', name: '괌', lat: 13.4443, lng: 144.7937 },
+          { sub: '사이판', name: '사이판', lat: 15.1778, lng: 145.7509 },
+          { sub: '호주', name: '시드니', lat: -33.8688, lng: 151.2093 },
+          { sub: '호주', name: '멜버른', lat: -37.8136, lng: 144.9631 },
+          { sub: '호주', name: '골드코스트', lat: -28.0167, lng: 153.4000 },
+          { sub: '호주', name: '브리즈번', lat: -27.4698, lng: 153.0251 },
+          { sub: '호주', name: '퍼스', lat: -31.9505, lng: 115.8605 },
+          { sub: '뉴질랜드', name: '오클랜드', lat: -36.8485, lng: 174.7633 },
+          { sub: '뉴질랜드', name: '로토루아', lat: -38.1368, lng: 176.2497 },
+          { sub: '뉴질랜드', name: '크라이스트처치', lat: -43.5321, lng: 172.6362 },
+          { sub: '뉴질랜드', name: '퀸즈타운', lat: -45.0312, lng: 168.6626 }
+        ]
+      },
+      {
+        group: '미주/하와이/캐나다/중남미',
+        areas: [
+          { sub: '하와이', name: '호놀룰루', lat: 21.3069, lng: -157.8583 },
+          { sub: '하와이', name: '마우이', lat: 20.7984, lng: -156.3319 },
+          { sub: '하와이', name: '빅아일랜드', lat: 19.5429, lng: -155.6659 },
+          { sub: '하와이', name: '카우아이', lat: 22.0964, lng: -159.5261 },
+          { sub: '미국 서부', name: '로스앤젤레스', lat: 34.0522, lng: -118.2437 },
+          { sub: '미국 서부', name: '샌프란시스코', lat: 37.7749, lng: -122.4194 },
+          { sub: '미국 서부', name: '라스베이거스', lat: 36.1699, lng: -115.1398 },
+          { sub: '미국 서부', name: '시애틀', lat: 47.6062, lng: -122.3321 },
+          { sub: '미국 서부', name: '그랜드캐년', lat: 36.1069, lng: -112.1129 },
+          { sub: '미국 서부', name: '알래스카', lat: 61.2181, lng: -149.9003 },
+          { sub: '미국 동부', name: '뉴욕', lat: 40.7128, lng: -74.0060 },
+          { sub: '미국 동부', name: '워싱턴(DC)', lat: 38.9072, lng: -77.0369 },
+          { sub: '미국 동부', name: '보스턴', lat: 42.3601, lng: -71.0589 },
+          { sub: '미국 중남부', name: '댈러스/휴스턴/뉴올리언스', lat: 32.7767, lng: -96.7970 },
+          { sub: '미국 중남부', name: '올랜도/마이애미', lat: 28.5383, lng: -81.3792 },
+          { sub: '캐나다', name: '밴쿠버', lat: 49.2827, lng: -123.1207 },
+          { sub: '캐나다', name: '밴프 (로키)', lat: 51.1784, lng: -115.5708 },
+          { sub: '캐나다', name: '캘거리', lat: 51.0447, lng: -114.0719 },
+          { sub: '캐나다', name: '나이아가라', lat: 43.0896, lng: -79.0849 },
+          { sub: '캐나다', name: '토론토', lat: 43.6532, lng: -79.3832 },
+          { sub: '캐나다', name: '퀘벡', lat: 46.8139, lng: -71.2080 },
+          { sub: '캐나다', name: '옐로나이프 (오로라)', lat: 62.4540, lng: -114.3718 },
+          { sub: '중남미', name: '중미(쿠바,멕시코/칸쿤)', lat: 21.1619, lng: -86.8515 },
+          { sub: '중남미', name: '남미(페루,브라질,아르헨티나,볼리비아)', lat: -13.5319, lng: -71.9675 },
+          { sub: '중남미', name: '남미(칠레)', lat: -33.4489, lng: -70.6693 },
+          { sub: '중남미', name: '카리브해', lat: 18.2208, lng: -66.5901 }
+        ]
+      },
+      {
+        group: '유럽/아프리카',
+        areas: [
+          { sub: '서유럽', name: '파리/프랑스', lat: 48.8566, lng: 2.3522 },
+          { sub: '서유럽', name: '런던/영국', lat: 51.5072, lng: -0.1276 },
+          { sub: '서유럽', name: '스위스/독일/베네룩스', lat: 46.9480, lng: 7.4474 },
+          { sub: '남유럽', name: '로마/이탈리아', lat: 41.9028, lng: 12.4964 },
+          { sub: '남유럽', name: '스페인/포르투갈', lat: 40.4168, lng: -3.7038 },
+          { sub: '남유럽', name: '그리스/크로아티아', lat: 37.9838, lng: 23.7275 },
+          { sub: '북유럽/동유럽', name: '북유럽/동유럽', lat: 59.3293, lng: 18.0686 },
+          { sub: '아프리카/중동', name: '이집트/튀르키예/두바이', lat: 25.2048, lng: 55.2708 }
+        ]
+      }
+    ];
+
     const CATEGORY_META = {
       origin: { label: '출발 거점', short: '거점', color: '#0284c7', bg: '#e0f2fe', text: '#0369a1', icon: '🏠' },
       landmark: { label: '관광명소', short: '명소', color: '#4f46e5', bg: '#eef2ff', text: '#4338ca', icon: '🏛️' },
@@ -125,6 +313,37 @@
       cafe: { label: '카페', short: '카페', color: '#d97706', bg: '#fef3c7', text: '#b45309', icon: '☕' },
       stay: { label: '숙소', short: '숙소', color: '#0d9488', bg: '#ccfbf1', text: '#0f766e', icon: '🏨' }
     };
+
+    const TIME_HOURS = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0'));
+    const TIME_MINUTES_10 = ['00', '10', '20', '30', '40', '50'];
+
+    function normalizeTimeTo10Min(rawTime) {
+      const m = String(rawTime || '').match(/^(\d{1,2}):(\d{1,2})$/);
+      let h = m ? parseInt(m[1], 10) : 9;
+      let min = m ? parseInt(m[2], 10) : 0;
+      if (isNaN(h) || h < 0 || h > 23) h = 9;
+      if (isNaN(min) || min < 0 || min > 59) min = 0;
+      const roundedMin = Math.min(50, Math.round(min / 10) * 10);
+      return `${String(h).padStart(2, '0')}:${String(roundedMin).padStart(2, '0')}`;
+    }
+
+    function getTripDestinations(trip) {
+      if (!trip) return [];
+      if (Array.isArray(trip.destinations) && trip.destinations.length) {
+        return trip.destinations.filter(Boolean);
+      }
+      return trip.destination ? [trip.destination] : ['충청북도'];
+    }
+
+    function getDestinationCoord(destName) {
+      const metro = METRO_REGIONS.find(r => r.name === destName);
+      if (metro) return { lat: metro.lat, lng: metro.lng };
+      for (const grp of OVERSEAS_GROUPS) {
+        const area = grp.areas.find(a => a.name === destName || a.sub === destName);
+        if (area) return { lat: area.lat, lng: area.lng };
+      }
+      return { lat: 36.3504, lng: 127.3845 };
+    }
 
     function getPcTodayDateString() {
       const now = new Date();
@@ -141,11 +360,6 @@
       const m = String(d.getMonth() + 1).padStart(2, '0');
       const day = String(d.getDate()).padStart(2, '0');
       return `${y}-${m}-${day}`;
-    }
-
-    function getRegionCoord(regionName) {
-      const found = METRO_REGIONS.find(r => r.name === regionName);
-      return found ? { lat: found.lat, lng: found.lng } : { lat: 36.3504, lng: 127.3845 };
     }
 
     function cleanupLegacyStorage() {
@@ -176,13 +390,41 @@
       return clean.slice(0, 2) || '여행';
     }
 
+    function normalizeTripRecord(trip) {
+      if (!trip || typeof trip !== 'object') return null;
+      const destList = Array.isArray(trip.destinations) && trip.destinations.length
+        ? trip.destinations.filter(Boolean)
+        : trip.destination
+        ? [trip.destination]
+        : ['충청북도'];
+      const days = Array.isArray(trip.days)
+        ? trip.days.map(d => ({
+            ...d,
+            places: Array.isArray(d.places)
+              ? d.places.map(p => ({
+                  ...p,
+                  timeSlot: normalizeTimeTo10Min(p.timeSlot || '09:00')
+                }))
+              : []
+          }))
+        : [];
+      return {
+        ...trip,
+        destinations: destList,
+        destination: destList.join(', '),
+        days
+      };
+    }
+
     function buildInitialTrips() {
       const today = getPcTodayDateString();
       const tomorrow = getPcTomorrowDateString();
       return [
-        {
+        normalizeTripRecord({
           id: 'trip_initial_1',
           title: '내 여행 일정',
+          scope: 'domestic',
+          destinations: ['충청북도'],
           destination: '충청북도',
           startDate: today,
           endDate: tomorrow,
@@ -201,7 +443,7 @@
               places: []
             }
           ]
-        }
+        })
       ];
     }
 
@@ -211,7 +453,9 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return buildInitialTrips();
         const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) && parsed.length ? parsed : buildInitialTrips();
+        if (!Array.isArray(parsed) || !parsed.length) return buildInitialTrips();
+        const normalized = parsed.map(normalizeTripRecord).filter(Boolean);
+        return normalized.length ? normalized : buildInitialTrips();
       } catch (e) {
         return buildInitialTrips();
       }
@@ -274,7 +518,8 @@
     }
 
     async function syncTripToSupabase(trip) {
-      if (!trip || isRemoteApplying) return;
+      const normalized = normalizeTripRecord(trip);
+      if (!normalized || isRemoteApplying) return;
       saveLocalTrips(trips);
       if (!supabaseClient) {
         setSyncState('local-only', '로컬 저장 모드');
@@ -282,8 +527,8 @@
       }
       try {
         const payload = {
-          id: trip.id,
-          data: trip,
+          id: normalized.id,
+          data: normalized,
           updated_at: new Date().toISOString()
         };
         const { error } = await supabaseClient
@@ -336,7 +581,7 @@
         }
 
         const remoteTrips = (Array.isArray(data) ? data : [])
-          .map(row => row.data)
+          .map(row => normalizeTripRecord(row.data))
           .filter(item => item && typeof item === 'object' && item.id);
 
         if (remoteTrips.length > 0) {
@@ -504,6 +749,70 @@
       return dates.length ? dates : [startDateStr];
     }
 
+    function buildDestinationOptionsHtml(scope, selectedValue = '') {
+      if (scope === 'overseas') {
+        return OVERSEAS_GROUPS.map(grp => {
+          const opts = grp.areas
+            .map(a => `<option value="${escapeHtml(a.name)}" ${a.name === selectedValue ? 'selected' : ''}>${escapeHtml(a.sub)} · ${escapeHtml(a.name)}</option>`)
+            .join('');
+          return `<optgroup label="${escapeHtml(grp.group)}">${opts}</optgroup>`;
+        }).join('');
+      }
+      return METRO_REGIONS.map(
+        r => `<option value="${escapeHtml(r.name)}" ${r.name === selectedValue ? 'selected' : ''}>${escapeHtml(r.name)}</option>`
+      ).join('');
+    }
+
+    function renderSelectedDestinationChips(containerId, list, removable = true) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      if (!list.length) {
+        el.innerHTML = `<span class="text-[11px] text-slate-400">선택된 여행지가 없습니다.</span>`;
+        return;
+      }
+      el.innerHTML = list
+        .map((dest, idx) => `
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold">
+            <span>${escapeHtml(dest)}</span>
+            ${removable && list.length > 1 ? `<button type="button" onclick="removeModalDestination(${idx})" class="text-indigo-500 hover:text-rose-600 font-extrabold leading-none ml-0.5">✕</button>` : ''}
+          </span>
+        `)
+        .join('');
+    }
+
+    let modalDestinationList = [];
+
+    function onModalScopeChange(scope, selectId, chipsId) {
+      const sel = document.getElementById(selectId);
+      if (!sel) return;
+      const firstDefault = scope === 'overseas' ? '도쿄' : '서울특별시';
+      sel.innerHTML = buildDestinationOptionsHtml(scope, firstDefault);
+      if (!modalDestinationList.length) {
+        modalDestinationList = [sel.value || firstDefault];
+      }
+      renderSelectedDestinationChips(chipsId, modalDestinationList, true);
+    }
+
+    function addModalDestination(selectId, chipsId) {
+      const sel = document.getElementById(selectId);
+      const val = (sel?.value || '').trim();
+      if (!val) return;
+      if (!modalDestinationList.includes(val)) {
+        modalDestinationList.push(val);
+      }
+      renderSelectedDestinationChips(chipsId, modalDestinationList, true);
+    }
+
+    function removeModalDestination(idx) {
+      if (modalDestinationList.length <= 1) {
+        showToast('여행지는 최소 1곳 이상 있어야 합니다.', 'error');
+        return;
+      }
+      modalDestinationList.splice(idx, 1);
+      const chipsId = document.getElementById('new-trip-dest-chips') ? 'new-trip-dest-chips' : 'edit-trip-dest-chips';
+      renderSelectedDestinationChips(chipsId, modalDestinationList, true);
+    }
+
     function openNicknameModal() {
       const modalRoot = document.getElementById('modal-root');
       modalRoot.innerHTML = `
@@ -554,9 +863,7 @@
     function openCreateTripModal() {
       const today = getPcTodayDateString();
       const tomorrow = getPcTomorrowDateString();
-      const regionOptions = METRO_REGIONS.map(
-        r => `<option value="${escapeHtml(r.name)}">${escapeHtml(r.name)}</option>`
-      ).join('');
+      modalDestinationList = ['서울특별시'];
 
       const modalRoot = document.getElementById('modal-root');
       modalRoot.innerHTML = `
@@ -565,7 +872,7 @@
             <div class="flex items-center justify-between mb-4">
               <div>
                 <h3 class="text-base font-extrabold text-slate-900">새 여행 만들기</h3>
-                <p class="text-xs text-slate-500 mt-0.5">광역지방자치단체 여행지와 일정을 설정하세요.</p>
+                <p class="text-xs text-slate-500 mt-0.5">여행지와 일정을 설정하세요.</p>
               </div>
               <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
             </div>
@@ -573,29 +880,43 @@
             <form onsubmit="submitNewTrip(event)" class="space-y-3.5">
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">여행 제목</label>
-                <input id="new-trip-title" type="text" required placeholder="예: 집에서 출발하는 주말 여행" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
+                <input id="new-trip-title" type="text" required placeholder="예: 부산·경북 주말 여행" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
+              </div>
+
+              <div class="space-y-2">
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">국내 / 해외</label>
+                    <select id="new-trip-scope" onchange="onModalScopeChange(this.value, 'new-trip-dest', 'new-trip-dest-chips')" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-indigo-500">
+                      <option value="domestic" selected>국내</option>
+                      <option value="overseas">해외</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">테마 컬러</label>
+                    <select id="new-trip-theme" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-indigo-500">
+                      <option value="linear-gradient(135deg, #4f46e5 0%, #0ea5e9 100%)">인디고 블루</option>
+                      <option value="linear-gradient(135deg, #0f766e 0%, #10b981 100%)">에메랄드 그린</option>
+                      <option value="linear-gradient(135deg, #e11d48 0%, #f59e0b 100%)">코랄 선셋</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">여행지 추가</label>
+                  <div class="flex gap-1.5">
+                    <select id="new-trip-dest" class="flex-1 px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-indigo-500">
+                      ${buildDestinationOptionsHtml('domestic', '서울특별시')}
+                    </select>
+                    <button type="button" onclick="addModalDestination('new-trip-dest', 'new-trip-dest-chips')" class="px-3 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-extrabold shrink-0">+ 추가</button>
+                  </div>
+                  <div id="new-trip-dest-chips" class="mt-2 flex flex-wrap gap-1.5"></div>
+                </div>
               </div>
 
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">여행지 (광역지자체)</label>
-                  <select id="new-trip-dest" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-indigo-500">
-                    ${regionOptions}
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">테마 컬러</label>
-                  <select id="new-trip-theme" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-indigo-500">
-                    <option value="linear-gradient(135deg, #4f46e5 0%, #0ea5e9 100%)">인디고 블루</option>
-                    <option value="linear-gradient(135deg, #0f766e 0%, #10b981 100%)">에메랄드 그린</option>
-                    <option value="linear-gradient(135deg, #e11d48 0%, #f59e0b 100%)">코랄 선셋</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">시작일 (PC 오늘 기준)</label>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">시작일</label>
                   <input id="new-trip-start" type="date" value="${today}" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
                 </div>
                 <div>
@@ -612,12 +933,14 @@
           </div>
         </div>
       `;
+      renderSelectedDestinationChips('new-trip-dest-chips', modalDestinationList, true);
     }
 
     async function submitNewTrip(event) {
       event.preventDefault();
       const title = (document.getElementById('new-trip-title')?.value || '').trim();
-      const destination = document.getElementById('new-trip-dest')?.value || '충청북도';
+      const scope = document.getElementById('new-trip-scope')?.value || 'domestic';
+      const pendingSelectVal = (document.getElementById('new-trip-dest')?.value || '').trim();
       const coverGradient =
         document.getElementById('new-trip-theme')?.value ||
         'linear-gradient(135deg, #4f46e5 0%, #0ea5e9 100%)';
@@ -629,6 +952,10 @@
         return;
       }
 
+      const finalDests = modalDestinationList.length
+        ? [...modalDestinationList]
+        : [pendingSelectVal || '서울특별시'];
+
       const dates = computeDateList(startDate, endDate);
       const days = dates.map((d, idx) => ({
         dayNumber: idx + 1,
@@ -637,15 +964,17 @@
         places: []
       }));
 
-      const newTrip = {
+      const newTrip = normalizeTripRecord({
         id: 'trip_' + Date.now().toString(36),
         title,
-        destination,
+        scope,
+        destinations: finalDests,
+        destination: finalDests.join(', '),
         startDate: dates[0],
         endDate: dates[dates.length - 1],
         coverGradient,
         days
-      };
+      });
 
       trips.unshift(newTrip);
       closeModal();
@@ -658,6 +987,76 @@
       await syncTripToSupabase(newTrip);
       showToast('새 여행이 생성되고 실시간 동기화되었습니다!', 'success');
       renderApp();
+    }
+
+    function openEditDestinationsModal(tripId) {
+      const trip = trips.find(t => t.id === tripId) || getCurrentTrip();
+      if (!trip) return;
+      const currentDests = getTripDestinations(trip);
+      const initialScope = trip.scope === 'overseas' ? 'overseas' : 'domestic';
+      modalDestinationList = [...currentDests];
+
+      const modalRoot = document.getElementById('modal-root');
+      modalRoot.innerHTML = `
+        <div class="fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this)closeModal()">
+          <div class="bg-white w-full max-w-[460px] rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[90dvh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-base font-extrabold text-slate-900">여행지 관리</h3>
+                <p class="text-xs text-slate-500 mt-0.5">여러 지역을 함께 방문할 때 여행지를 추가하거나 제거하세요.</p>
+              </div>
+              <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold">✕</button>
+            </div>
+
+            <form onsubmit="submitEditDestinations(event, '${trip.id}')" class="space-y-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">국내 / 해외</label>
+                <select id="edit-trip-scope" onchange="onModalScopeChange(this.value, 'edit-trip-dest', 'edit-trip-dest-chips')" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-indigo-500">
+                  <option value="domestic" ${initialScope === 'domestic' ? 'selected' : ''}>국내</option>
+                  <option value="overseas" ${initialScope === 'overseas' ? 'selected' : ''}>해외</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">여행지 선택</label>
+                <div class="flex gap-1.5">
+                  <select id="edit-trip-dest" class="flex-1 px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-indigo-500">
+                    ${buildDestinationOptionsHtml(initialScope, initialScope === 'overseas' ? '도쿄' : '부산광역시')}
+                  </select>
+                  <button type="button" onclick="addModalDestination('edit-trip-dest', 'edit-trip-dest-chips')" class="px-3 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-extrabold shrink-0">+ 추가</button>
+                </div>
+                <div id="edit-trip-dest-chips" class="mt-2.5 flex flex-wrap gap-1.5"></div>
+              </div>
+
+              <div class="pt-2 flex gap-2">
+                <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">취소</button>
+                <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold">저장</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+      renderSelectedDestinationChips('edit-trip-dest-chips', modalDestinationList, true);
+    }
+
+    async function submitEditDestinations(event, tripId) {
+      event.preventDefault();
+      const trip = trips.find(t => t.id === tripId);
+      if (!trip) return;
+      const scope = document.getElementById('edit-trip-scope')?.value || trip.scope || 'domestic';
+      if (!modalDestinationList.length) {
+        showToast('여행지를 1곳 이상 선택해 주세요.', 'error');
+        return;
+      }
+
+      trip.scope = scope;
+      trip.destinations = [...modalDestinationList];
+      trip.destination = trip.destinations.join(', ');
+      closeModal();
+
+      await syncTripToSupabase(trip);
+      showToast(`여행지가 '${trip.destination}'(으)로 업데이트되었습니다.`, 'success');
+      renderApp({ preserveSearchFocus: false, forceMapReset: true });
     }
 
     async function deleteTripById(event, tripId) {
@@ -691,14 +1090,15 @@
         appState.searchCategory !== 'all' ? appState.searchCategory : item.category || 'landmark';
 
       const defaultTimes = ['09:00', '11:30', '14:00', '17:00', '19:30'];
-      const suggestedTime = defaultTimes[dayObj.places.length % defaultTimes.length];
+      const suggestedTime = normalizeTimeTo10Min(defaultTimes[dayObj.places.length % defaultTimes.length]);
+      const destLabel = getTripDestinations(trip).join(', ');
 
       const newPlace = {
         uid: 'pl_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
         placeId: item.id || 'osm_' + Date.now().toString(36),
         name: item.name,
         category: chosenCategory,
-        address: item.address || `${trip.destination} 주소`,
+        address: item.address || `${destLabel} 주소`,
         lat: Number(item.lat),
         lng: Number(item.lng),
         timeSlot: suggestedTime,
@@ -889,23 +1289,23 @@
       renderApp();
     }
 
-    async function updatePlaceTime(dayNumber, placeUid, newTime) {
+    async function updatePlaceTimePart(dayNumber, placeUid, part, newPartVal) {
       const trip = getCurrentTrip();
       if (!trip) return;
       const dayObj = trip.days.find(d => d.dayNumber === dayNumber);
       const place = dayObj?.places.find(p => p.uid === placeUid);
       if (!place) return;
 
-      const cleanTime = (newTime || '').trim();
-      if (!cleanTime) {
-        showToast('올바른 시간을 선택해 주세요.', 'error');
-        return;
-      }
+      const currentNorm = normalizeTimeTo10Min(place.timeSlot || '09:00');
+      const [curH, curM] = currentNorm.split(':');
+      const nextH = part === 'hour' ? String(newPartVal).padStart(2, '0') : curH;
+      const nextM = part === 'minute' ? String(newPartVal).padStart(2, '0') : curM;
+      const combined = normalizeTimeTo10Min(`${nextH}:${nextM}`);
 
-      place.timeSlot = cleanTime;
+      place.timeSlot = combined;
       place.addedBy = currentNickname;
       await syncTripToSupabase(trip);
-      showToast(`시간이 '${cleanTime}'(으)로 변경되었습니다.`, 'success');
+      showToast(`시간이 '${combined}'(으)로 변경되었습니다.`, 'success');
       renderApp();
     }
 
@@ -919,12 +1319,16 @@
         ? trips
             .map(trip => {
               const placeCount = getTripAllPlaces(trip).length;
+              const dests = getTripDestinations(trip);
+              const destSummary = dests.length > 1
+                ? `${dests[0]} 외 ${dests.length - 1}곳 (${dests.join(', ')})`
+                : dests[0];
               return `
                 <div onclick="openTripDetail('${trip.id}')" class="rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-sm hover:shadow-md hover:border-indigo-300 transition cursor-pointer">
                   <div class="p-4 text-white" style="background:${trip.coverGradient}">
                     <div class="flex items-center justify-between gap-2 mb-2">
-                      <span class="px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur text-[11px] font-bold">📍 ${escapeHtml(trip.destination)}</span>
-                      <div class="flex items-center gap-1.5">
+                      <span class="px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur text-[11px] font-bold truncate max-w-[190px]">📍 ${escapeHtml(destSummary)}</span>
+                      <div class="flex items-center gap-1.5 shrink-0">
                         <span class="text-[11px] font-semibold bg-black/20 px-2.5 py-0.5 rounded-full">${escapeHtml(trip.startDate)} ~ ${escapeHtml(trip.endDate)}</span>
                         <button onclick="deleteTripById(event, '${trip.id}')" class="px-2 py-0.5 rounded-full bg-black/25 hover:bg-rose-600 text-[11px] font-bold text-white transition" title="일정 삭제">삭제</button>
                       </div>
@@ -1015,6 +1419,11 @@
 
       const currentDay = getCurrentDay(trip);
       const dayPlaces = currentDay?.places || [];
+      const dests = getTripDestinations(trip);
+
+      const destChipsHtml = dests
+        .map(d => `<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold">📍 ${escapeHtml(d)}</span>`)
+        .join('');
 
       const dayTabs = trip.days
         .map(d => {
@@ -1034,6 +1443,15 @@
               const isSelected = appState.selectedPlaceUid === place.uid;
               const comments = Array.isArray(place.comments) ? place.comments : [];
               const recentActor = place.addedBy || currentNickname;
+              const normTime = normalizeTimeTo10Min(place.timeSlot || '09:00');
+              const [hh, mm] = normTime.split(':');
+
+              const hourOptions = TIME_HOURS
+                .map(h => `<option value="${h}" ${hh === h ? 'selected' : ''}>${h}시</option>`)
+                .join('');
+              const minOptions = TIME_MINUTES_10
+                .map(m => `<option value="${m}" ${mm === m ? 'selected' : ''}>${m}분</option>`)
+                .join('');
 
               const categorySelectHtml = Object.entries(CATEGORY_META)
                 .map(([key, meta]) => `<option value="${key}" ${place.category === key ? 'selected' : ''}>${meta.icon} ${meta.label}</option>`)
@@ -1087,12 +1505,20 @@
                       <span class="w-6 h-6 rounded-full text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5" style="background:${cat.color}">${idx + 1}</span>
                       <div class="min-w-0">
                         <div class="flex items-center gap-1.5 flex-wrap" onclick="event.stopPropagation()">
-                          <input type="time" aria-label="일정 시간 수정" value="${escapeHtml(place.timeSlot || '09:00')}" onchange="updatePlaceTime(${currentDay.dayNumber}, '${place.uid}', this.value)" class="px-2 py-0.5 rounded-lg border border-indigo-200 bg-indigo-50/70 text-[11px] font-bold text-indigo-700 cursor-pointer focus:outline-none focus:border-indigo-500" />
+                          <div class="inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50/70 px-1.5 py-0.5 text-[11px] font-bold text-indigo-700">
+                            <select aria-label="시 선택" onchange="updatePlaceTimePart(${currentDay.dayNumber}, '${place.uid}', 'hour', this.value)" class="bg-transparent font-bold text-indigo-700 cursor-pointer focus:outline-none">
+                              ${hourOptions}
+                            </select>
+                            <span class="mx-0.5">:</span>
+                            <select aria-label="분 선택(10분 단위)" onchange="updatePlaceTimePart(${currentDay.dayNumber}, '${place.uid}', 'minute', this.value)" class="bg-transparent font-bold text-indigo-700 cursor-pointer focus:outline-none">
+                              ${minOptions}
+                            </select>
+                          </div>
                           <select aria-label="장소 종류 선택" onchange="updatePlaceCategory(${currentDay.dayNumber}, '${place.uid}', this.value)" class="px-2 py-0.5 rounded-full text-[10px] font-bold border border-slate-200 cursor-pointer focus:outline-none focus:border-indigo-500" style="background:${cat.bg};color:${cat.text}">
                             ${categorySelectHtml}
                           </select>
                         </div>
-                        <h4 class="text-sm font-extrabold text-slate-900 mt-0.5 truncate">${escapeHtml(place.name)}</h4>
+                        <h4 class="text-sm font-extrabold text-slate-900 mt-1 truncate">${escapeHtml(place.name)}</h4>
                         <p class="text-[11px] text-slate-400 truncate">${escapeHtml(place.address || '')}</p>
                       </div>
                     </div>
@@ -1144,15 +1570,16 @@
                   <span>목록</span>
                 </button>
                 <div class="flex items-center gap-1.5">
+                  <button onclick="openEditDestinationsModal('${trip.id}')" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold">+ 여행지 추가</button>
                   <button onclick="openNicknameModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">${escapeHtml(currentNickname)}</button>
-                  <button onclick="openPlaceSearchScreen(${currentDay?.dayNumber || 1}, 'all')" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">+ 지도 검색</button>
                 </div>
               </div>
 
               <div class="mt-2.5 flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                  <div class="text-[11px] font-bold text-indigo-600">${escapeHtml(trip.destination)} · ${escapeHtml(trip.startDate)} ~ ${escapeHtml(trip.endDate)}</div>
+                  <div class="text-[11px] font-bold text-slate-500">${escapeHtml(trip.startDate)} ~ ${escapeHtml(trip.endDate)}</div>
                   <h2 class="text-base font-extrabold text-slate-900 truncate">${escapeHtml(trip.title)}</h2>
+                  <div class="mt-1.5 flex items-center gap-1 flex-wrap">${destChipsHtml}</div>
                 </div>
                 <span id="sync-status-badge" class="${
                   appState.syncStatus === 'live'
@@ -1239,7 +1666,8 @@
       }
 
       let map = leafletMaps.get('detail-map-canvas');
-      const regionCoord = getRegionCoord(trip?.destination);
+      const primaryDest = getTripDestinations(trip)[0];
+      const regionCoord = getDestinationCoord(primaryDest);
 
       if (!map) {
         const first = places[0] || { lat: regionCoord.lat, lng: regionCoord.lng };
@@ -1300,13 +1728,14 @@
 
     function openPlaceSearchScreen(targetDayNumber = null, category = null) {
       const trip = getCurrentTrip();
+      const dests = getTripDestinations(trip);
       appState.activeView = 'search';
       appState.searchTargetDay = targetDayNumber || appState.selectedDayNumber || 1;
       if (category) {
         appState.searchCategory = category;
       }
-      if (!appState.searchQuery && trip?.destination) {
-        appState.searchQuery = trip.destination;
+      if (!appState.searchQuery && dests.length) {
+        appState.searchQuery = dests[0];
       }
       renderApp({ preserveSearchFocus: false, forceMapReset: true });
       runLiveAddressSearch(appState.searchQuery);
@@ -1360,7 +1789,7 @@
       syncSearchResultsDom();
 
       try {
-        const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=kr&limit=10&q=${encodeURIComponent(q)}`;
+        const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=10&q=${encodeURIComponent(q)}`;
         const res = await fetch(url, {
           headers: { Accept: 'application/json' }
         });
@@ -1431,7 +1860,7 @@
 
       if (!results.length) {
         const msg = (appState.searchQuery || '').trim()
-          ? `'${escapeHtml(appState.searchQuery.trim())}'에 대한 지도 검색 결과가 없습니다. 도로명 주소, 번지, 지역명, 장소명을 입력해 보세요.`
+          ? `'${escapeHtml(appState.searchQuery.trim())}'에 대한 지도 검색 결과가 없습니다. 주소, 지역명, 도시명, 장소명을 입력해 보세요.`
           : '검색창에 출발지 주소나 방문할 장소명을 입력해 주세요.';
         listContainer.innerHTML = `
           <div class="p-7 rounded-2xl border border-dashed border-slate-300 bg-white text-center">
@@ -1470,8 +1899,13 @@
 
     function renderPlaceSearchScreen() {
       const trip = getCurrentTrip();
+      const dests = getTripDestinations(trip);
       const daySelectOptions = (trip?.days || [{ dayNumber: 1, label: '1일차' }])
         .map(d => `<option value="${d.dayNumber}" ${d.dayNumber === appState.searchTargetDay ? 'selected' : ''}>${escapeHtml(d.label)}에 담기</option>`)
+        .join('');
+
+      const quickDestButtons = dests
+        .map(d => `<button type="button" onclick="appState.searchQuery='${escapeHtml(d)}';const i=document.getElementById('place-search-input');if(i)i.value='${escapeHtml(d)}';runLiveAddressSearch('${escapeHtml(d)}')" class="px-2.5 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold shrink-0">📍 ${escapeHtml(d)}</button>`)
         .join('');
 
       const categories = [
@@ -1503,9 +1937,11 @@
             </div>
 
             <div class="flex gap-1.5">
-              <input id="place-search-input" type="text" value="${escapeHtml(appState.searchQuery)}" oninput="handleSearchInput(event)" onkeydown="if(event.key==='Enter'){event.preventDefault();runLiveAddressSearch(this.value);}" placeholder="집 주소, 도로명 주소, 지역 또는 장소 검색..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
+              <input id="place-search-input" type="text" value="${escapeHtml(appState.searchQuery)}" oninput="handleSearchInput(event)" onkeydown="if(event.key==='Enter'){event.preventDefault();runLiveAddressSearch(this.value);}" placeholder="주소, 지역, 도시 또는 장소 검색..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-indigo-500" />
               <button type="button" onclick="runLiveAddressSearch(document.getElementById('place-search-input')?.value || '')" class="px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">검색</button>
             </div>
+
+            ${quickDestButtons ? `<div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">${quickDestButtons}</div>` : ''}
 
             <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               ${catButtons}
@@ -1566,7 +2002,8 @@
       if (!container || typeof L === 'undefined') return;
 
       const trip = getCurrentTrip();
-      const regionCoord = getRegionCoord(trip?.destination);
+      const primaryDest = getTripDestinations(trip)[0];
+      const regionCoord = getDestinationCoord(primaryDest);
       const results = appState.searchResults || [];
 
       if (forceReset) {
@@ -1692,3 +2129,9 @@
   </script>
 </body>
 </html>
+"""
+
+with open("index.html", "w", encoding="utf-8") as f:
+    f.write(updated_html)
+
+print("Wrote index.html successfully. Length:", len(updated_html))
