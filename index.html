@@ -889,6 +889,26 @@
       renderApp();
     }
 
+    async function updatePlaceTime(dayNumber, placeUid, newTime) {
+      const trip = getCurrentTrip();
+      if (!trip) return;
+      const dayObj = trip.days.find(d => d.dayNumber === dayNumber);
+      const place = dayObj?.places.find(p => p.uid === placeUid);
+      if (!place) return;
+
+      const cleanTime = (newTime || '').trim();
+      if (!cleanTime) {
+        showToast('올바른 시간을 선택해 주세요.', 'error');
+        return;
+      }
+
+      place.timeSlot = cleanTime;
+      place.addedBy = currentNickname;
+      await syncTripToSupabase(trip);
+      showToast(`시간이 '${cleanTime}'(으)로 변경되었습니다.`, 'success');
+      renderApp();
+    }
+
     function closeModal() {
       const modalRoot = document.getElementById('modal-root');
       if (modalRoot) modalRoot.innerHTML = '';
@@ -1067,7 +1087,7 @@
                       <span class="w-6 h-6 rounded-full text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5" style="background:${cat.color}">${idx + 1}</span>
                       <div class="min-w-0">
                         <div class="flex items-center gap-1.5 flex-wrap" onclick="event.stopPropagation()">
-                          <span class="text-[11px] font-bold text-indigo-600">${escapeHtml(place.timeSlot || '시간 미정')}</span>
+                          <input type="time" aria-label="일정 시간 수정" value="${escapeHtml(place.timeSlot || '09:00')}" onchange="updatePlaceTime(${currentDay.dayNumber}, '${place.uid}', this.value)" class="px-2 py-0.5 rounded-lg border border-indigo-200 bg-indigo-50/70 text-[11px] font-bold text-indigo-700 cursor-pointer focus:outline-none focus:border-indigo-500" />
                           <select aria-label="장소 종류 선택" onchange="updatePlaceCategory(${currentDay.dayNumber}, '${place.uid}', this.value)" class="px-2 py-0.5 rounded-full text-[10px] font-bold border border-slate-200 cursor-pointer focus:outline-none focus:border-indigo-500" style="background:${cat.bg};color:${cat.text}">
                             ${categorySelectHtml}
                           </select>
