@@ -96,8 +96,8 @@
     // GitHub Pages 배포 시 아래 url과 anonKey를 미리 넣어두면
     // PC·모바일에서 별도 키 입력 없이 바로 이메일 로그인이 가능합니다.
     const EMBEDDED_SUPABASE = {
-      url: '',
-      anonKey: ''
+      url: 'https://snzxkbwbqlgjafanjlcm.supabase.co',
+      anonKey: 'sb_publishable_m5s3d_q_t_b_o_n_q_u_e_y'
     };
 
     const DEFAULT_SETTINGS = {
@@ -393,75 +393,6 @@
           trips = tripRows || [];
         }
 
-        if (trips.length === 0 && !opts.skipStarter) {
-          const starterTripId = uuid();
-          const day1Id = uuid();
-          const day2Id = uuid();
-          const starterTrip = {
-            id: starterTripId,
-            title: '경주 한옥·야경 여행',
-            date_range_text: '2026.12.11-2026.12.13',
-            short_date_text: '2026.12.11 - 12.13',
-            owner_id: currentUser.id,
-            updated_at: new Date().toISOString()
-          };
-          await supabaseClient.from('trips').insert(starterTrip);
-          await supabaseClient.from('trip_members').insert({
-            id: uuid(),
-            trip_id: starterTripId,
-            user_id: currentUser.id,
-            member_email: currentUser.email,
-            invited_email: currentUser.email,
-            display_name: getCurrentActorLabel(),
-            role: 'owner',
-            status: 'accepted',
-            invite_token: uuid()
-          });
-          await supabaseClient.from('trip_days').insert([
-            { id: day1Id, trip_id: starterTripId, day_number: 1, label: 'Day 1', date_label: '12/11' },
-            { id: day2Id, trip_id: starterTripId, day_number: 2, label: 'Day 2', date_label: '12/12' }
-          ]);
-          await supabaseClient.from('schedule_items').insert([
-            {
-              id: uuid(),
-              trip_id: starterTripId,
-              day_id: day1Id,
-              item_type: 'place',
-              name: '황리단길',
-              category: '카페/거리',
-              area: '황남동',
-              reservable: false,
-              note: '한옥 카페 & 점심 식사',
-              memo_text: '',
-              lat: 35.8384,
-              lng: 129.2097,
-              sort_order: 10,
-              version: 1,
-              updated_by: getCurrentActorLabel(),
-              updated_at: new Date().toISOString()
-            },
-            {
-              id: uuid(),
-              trip_id: starterTripId,
-              day_id: day1Id,
-              item_type: 'memo',
-              name: '',
-              category: '',
-              area: '',
-              reservable: false,
-              note: '',
-              memo_text: '저녁 먹고 동궁과 월지 야경 산책',
-              lat: null,
-              lng: null,
-              sort_order: 20,
-              version: 1,
-              updated_by: getCurrentActorLabel(),
-              updated_at: new Date().toISOString()
-            }
-          ]);
-          return await refreshAllWorkspaceData({ skipStarter: true, tripIdHint: starterTripId });
-        }
-
         appState.trips = trips;
 
         const daysByTrip = {};
@@ -514,8 +445,8 @@
         if (opts.tripIdHint && trips.some(t => t.id === opts.tripIdHint)) {
           appState.activeTripId = opts.tripIdHint;
           appState.activeView = 'detail';
-        } else if (!appState.activeTripId && trips.length > 0) {
-          appState.activeTripId = trips[0].id;
+        } else if (!trips.some(t => t.id === appState.activeTripId)) {
+          appState.activeTripId = trips[0]?.id || null;
         }
 
         const curTrip = getActiveTrip();
@@ -524,6 +455,8 @@
           if (!tDays.some(d => d.id === appState.activeDayId)) {
             appState.activeDayId = tDays[0]?.id || null;
           }
+        } else {
+          appState.activeDayId = null;
         }
       } catch (e) {
         console.warn('데이터 불러오기 오류:', e);
@@ -809,11 +742,18 @@
                 </div>
               </div>
             </div>
-            <button type="button" onclick="event.stopPropagation(); openInviteAndShareModal('${escapeHtml(trip.id)}')" class="p-2 text-gray-400 hover:text-indigo-600 rounded-full hover:bg-indigo-50 transition" title="초대 및 공유">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
-              </svg>
-            </button>
+            <div class="flex items-center gap-0.5 shrink-0">
+              <button type="button" onclick="event.stopPropagation(); openInviteAndShareModal('${escapeHtml(trip.id)}')" class="p-2 text-gray-400 hover:text-indigo-600 rounded-full hover:bg-indigo-50 transition" title="초대 및 공유">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                </svg>
+              </button>
+              <button type="button" onclick="event.stopPropagation(); deleteTripById('${escapeHtml(trip.id)}')" class="p-2 text-gray-400 hover:text-rose-600 rounded-full hover:bg-rose-50 transition" title="여행 삭제" aria-label="여행 삭제">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
           </div>
         `;
       }).join('');
@@ -1424,6 +1364,28 @@
       }
       await refreshAllWorkspaceData();
       showToast('항목이 삭제되었습니다.');
+    }
+
+    async function deleteTripById(tripId) {
+      if (!supabaseClient || !tripId) return;
+      const targetTrip = appState.trips.find(t => t.id === tripId);
+      const ok = window.confirm(`"${targetTrip?.title || '이 여행'}" 일정을 삭제할까요? 연결된 일차와 장소·메모도 함께 삭제됩니다.`);
+      if (!ok) return;
+
+      const { error } = await supabaseClient.from('trips').delete().eq('id', tripId);
+      if (error) {
+        showToast('여행 삭제 실패: ' + error.message);
+        return;
+      }
+
+      if (appState.activeTripId === tripId) {
+        appState.activeTripId = null;
+        appState.activeDayId = null;
+        appState.activeView = 'trips';
+      }
+
+      await refreshAllWorkspaceData();
+      showToast('여행 일정이 삭제되었습니다.');
     }
 
     function openCreateTripModal() {
