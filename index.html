@@ -1,196 +1,110 @@
-import re
-
-with open("index.html", "r", encoding="utf-8") as f:
-    code = f.read()
-
-# 1. Replace updatePlaceCategory function definition (right after updatePlaceMemo)
-old_update_memo = """    async function updatePlaceMemo(dayNumber, placeUid, newMemo) {
-      const trip = getCurrentTrip();
-      if (!trip) return;
-      const dayObj = trip.days.find(d => d.dayNumber === dayNumber);
-      const place = dayObj?.places.find(p => p.uid === placeUid);
-      if (!place) return;
-
-      place.memo = (newMemo || '').trim();
-      place.addedBy = currentNickname;
-      await syncTripToSupabase(trip);
-      showToast('메모가 저장되었습니다.', 'success');
-      renderApp();
-    }"""
-
-new_update_memo_and_cat = """    async function updatePlaceMemo(dayNumber, placeUid, newMemo) {
-      const trip = getCurrentTrip();
-      if (!trip) return;
-      const dayObj = trip.days.find(d => d.dayNumber === dayNumber);
-      const place = dayObj?.places.find(p => p.uid === placeUid);
-      if (!place) return;
-
-      place.memo = (newMemo || '').trim();
-      place.addedBy = currentNickname;
-      await syncTripToSupabase(trip);
-      showToast('메모가 저장되었습니다.', 'success');
-      renderApp();
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>내 여행 · 실시간 공동 여행 플래너</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    .leaflet-container { z-index: 0; }
+    .map-links { display: flex; gap: 12px; flex-wrap: wrap; padding: 8px 12px; font-size: 12px; color: #4338ca; }
+    :root {
+      --primary: #4f46e5;
+      --primary-dark: #4338ca;
+      --text-main: #111827;
     }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Noto Sans KR', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #eef1f7;
+      color: var(--text-main);
+      overflow-x: hidden;
+    }
+    .app-shell {
+      width: 100%;
+      max-width: 460px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      background-color: #ffffff;
+      position: relative;
+      box-shadow: 0 20px 60px rgba(15, 23, 42, 0.12);
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .custom-pin {
+      background: transparent;
+      border: none;
+    }
+    .pin-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 9999px;
+      font-weight: 800;
+      font-size: 12px;
+      color: #ffffff;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.28);
+      transform: translate(-50%, -50%);
+      transition: transform 0.15s ease;
+    }
+    .pin-marker.active {
+      transform: translate(-50%, -50%) scale(1.16);
+      z-index: 30;
+    }
+    .modal-backdrop {
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(3px);
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="app-shell"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] pointer-events-none flex flex-col items-center gap-2"></div>
 
-    async function updatePlaceCategory(dayNumber, placeUid, newCategory) {
-      const trip = getCurrentTrip();
-      if (!trip) return;
-      const dayObj = trip.days.find(d => d.dayNumber === dayNumber);
-      const place = dayObj?.places.find(p => p.uid === placeUid);
-      if (!place) return;
-      if (!CATEGORY_META[newCategory]) return;
+  <script>
+    const SUPABASE_URL = 'https://wubxvxvkmrphskqqkdhp.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind1Ynh2eHZrbXJwaHNrcXFrZGhwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU3MzQ1NzAsImV4cCI6MjA5MTMxMDU3MH0.yR7M30yD8O8f5904Y4ZSMk41h75w7F5s9aD8g6h4j2k';
+    const TRIPS_TABLE = 'shared_trips';
 
-      place.category = newCategory;
-      place.addedBy = currentNickname;
-      await syncTripToSupabase(trip);
-      const label = CATEGORY_META[newCategory].label;
-      showToast(`종류가 '${label}'(으)로 변경되었습니다.`, 'success');
-      renderApp();
-    }"""
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true
+      },
+      realtime: {
+        params: { eventsPerSecond: 10 }
+      }
+    });
 
-assert old_update_memo in code, "old_update_memo not found"
-code = code.replace(old_update_memo, new_update_memo_and_cat, 1)
+    const STORAGE_KEY = 'trip_planner_map_search_v4';
+    const NICKNAME_KEY = 'trip_planner_nickname_v3';
+    const LEGACY_KEYS = ['trip_planner_shared_v1', 'trip_planner_session_v1', 'trip_planner_clean_v3'];
 
-# 2. Replace place card in renderTripDetailScreen:
-# - Editable category dropdown next to timeSlot
-# - Single memo input (no duplicate "메모 남기기..." box)
-old_place_card_block = """              const commentsHtml = comments
-                .map(c => {
-                  const authorName = c.author || '여행자';
-                  return `
-                    <div class="flex items-start gap-2 text-xs bg-slate-50 p-2 rounded-xl">
-                      <span class="w-5 h-5 rounded-full bg-indigo-600 text-[9px] font-bold text-white flex items-center justify-center shrink-0 mt-0.5">${escapeHtml(getInitials(authorName))}</span>
-                      <div class="min-w-0 flex-1">
-                        <div class="flex items-center justify-between gap-1">
-                          <span class="font-bold text-slate-700 text-[11px]">${escapeHtml(authorName)}</span>
-                          <span class="text-[10px] text-slate-400">${escapeHtml(c.createdAt || '')}</span>
-                        </div>
-                        <p class="text-slate-600 text-xs mt-0.5 break-words">${escapeHtml(c.text)}</p>
-                      </div>
-                    </div>
-                  `;
-                })
-                .join('');
-
-              return `
-                <div id="place-card-${place.uid}" onclick="focusPlaceOnMap('${place.uid}')" class="p-3.5 rounded-2xl border transition cursor-pointer ${
-                  isSelected ? 'border-indigo-500 bg-indigo-50/30 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300'
-                }">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="flex items-start gap-2.5 min-w-0">
-                      <span class="w-6 h-6 rounded-full text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5" style="background:${cat.color}">${idx + 1}</span>
-                      <div class="min-w-0">
-                        <div class="flex items-center gap-1.5 flex-wrap">
-                          <span class="text-[11px] font-bold text-indigo-600">${escapeHtml(place.timeSlot || '시간 미정')}</span>
-                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:${cat.bg};color:${cat.text}">${cat.icon} ${cat.label}</span>
-                        </div>
-                        <h4 class="text-sm font-extrabold text-slate-900 mt-0.5 truncate">${escapeHtml(place.name)}</h4>
-                        <p class="text-[11px] text-slate-400 truncate">${escapeHtml(place.address || '')}</p>
-                      </div>
-                    </div>
-
-                    <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
-                      <button onclick="movePlaceInDay(${currentDay.dayNumber}, '${place.uid}', -1)" ${idx === 0 ? 'disabled' : ''} class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold disabled:opacity-30" title="위로">↑</button>
-                      <button onclick="movePlaceInDay(${currentDay.dayNumber}, '${place.uid}', 1)" ${idx === dayPlaces.length - 1 ? 'disabled' : ''} class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold disabled:opacity-30" title="아래로">↓</button>
-                      <button onclick="removePlaceFromDay(${currentDay.dayNumber}, '${place.uid}')" class="w-6 h-6 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold hover:bg-rose-100" title="삭제">✕</button>
-                    </div>
-                  </div>
-
-                  <div class="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap" onclick="event.stopPropagation()">
-                    <button onclick="toggleVotePlace(${currentDay.dayNumber}, '${place.uid}')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition ${
-                      hasVoted ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }">👍 찬성 ${votes.length}</button>
-                    <span class="text-[11px] font-semibold text-slate-500">최근 추가: <strong class="text-slate-700">${escapeHtml(recentActor)}</strong></span>
-                  </div>
-
-                  <div class="mt-2.5 pt-2.5 border-t border-slate-100" onclick="event.stopPropagation()">
-                    <label class="block text-[10px] font-bold text-slate-400 mb-1">메모</label>
-                    <div class="flex gap-1.5">
-                      <input id="memo-input-${place.uid}" type="text" value="${escapeHtml(place.memo || '')}" placeholder="장소 메모를 입력하세요" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-indigo-500" />
-                      <button onclick="updatePlaceMemo(${currentDay.dayNumber}, '${place.uid}', document.getElementById('memo-input-${place.uid}').value)" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-bold shrink-0">저장</button>
-                    </div>
-                  </div>
-
-                  <div class="mt-2.5 pt-2.5 border-t border-slate-100 space-y-2" onclick="event.stopPropagation()">
-                    ${commentsHtml ? `<div class="space-y-1.5">${commentsHtml}</div>` : ''}
-                    <form onsubmit="addPlaceComment(event, ${currentDay.dayNumber}, '${place.uid}')" class="flex gap-1.5">
-                      <input id="comment-input-${place.uid}" type="text" placeholder="메모 남기기..." class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-indigo-500" />
-                      <button type="submit" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold shrink-0">등록</button>
-                    </form>
-                  </div>
-                </div>
-              `;"""
-
-new_place_card_block = """              const categorySelectHtml = Object.entries(CATEGORY_META)
-                .map(([key, meta]) => `<option value="${key}" ${place.category === key ? 'selected' : ''}>${meta.icon} ${meta.label}</option>`)
-                .join('');
-
-              const singleMemoValue = place.memo || (comments[0]?.text || '');
-
-              return `
-                <div id="place-card-${place.uid}" onclick="focusPlaceOnMap('${place.uid}')" class="p-3.5 rounded-2xl border transition cursor-pointer ${
-                  isSelected ? 'border-indigo-500 bg-indigo-50/30 shadow-sm' : 'border-slate-200 bg-white hover:border-slate-300'
-                }">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="flex items-start gap-2.5 min-w-0">
-                      <span class="w-6 h-6 rounded-full text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5" style="background:${cat.color}">${idx + 1}</span>
-                      <div class="min-w-0">
-                        <div class="flex items-center gap-1.5 flex-wrap" onclick="event.stopPropagation()">
-                          <span class="text-[11px] font-bold text-indigo-600">${escapeHtml(place.timeSlot || '시간 미정')}</span>
-                          <select aria-label="장소 종류 선택" onchange="updatePlaceCategory(${currentDay.dayNumber}, '${place.uid}', this.value)" class="px-2 py-0.5 rounded-full text-[10px] font-bold border border-slate-200 cursor-pointer focus:outline-none focus:border-indigo-500" style="background:${cat.bg};color:${cat.text}">
-                            ${categorySelectHtml}
-                          </select>
-                        </div>
-                        <h4 class="text-sm font-extrabold text-slate-900 mt-0.5 truncate">${escapeHtml(place.name)}</h4>
-                        <p class="text-[11px] text-slate-400 truncate">${escapeHtml(place.address || '')}</p>
-                      </div>
-                    </div>
-
-                    <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
-                      <button onclick="movePlaceInDay(${currentDay.dayNumber}, '${place.uid}', -1)" ${idx === 0 ? 'disabled' : ''} class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold disabled:opacity-30" title="위로">↑</button>
-                      <button onclick="movePlaceInDay(${currentDay.dayNumber}, '${place.uid}', 1)" ${idx === dayPlaces.length - 1 ? 'disabled' : ''} class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold disabled:opacity-30" title="아래로">↓</button>
-                      <button onclick="removePlaceFromDay(${currentDay.dayNumber}, '${place.uid}')" class="w-6 h-6 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold hover:bg-rose-100" title="삭제">✕</button>
-                    </div>
-                  </div>
-
-                  <div class="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap" onclick="event.stopPropagation()">
-                    <button onclick="toggleVotePlace(${currentDay.dayNumber}, '${place.uid}')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition ${
-                      hasVoted ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }">👍 찬성 ${votes.length}</button>
-                    <span class="text-[11px] font-semibold text-slate-500">최근 추가: <strong class="text-slate-700">${escapeHtml(recentActor)}</strong></span>
-                  </div>
-
-                  <div class="mt-2.5 pt-2.5 border-t border-slate-100" onclick="event.stopPropagation()">
-                    <label class="block text-[10px] font-bold text-slate-400 mb-1">메모</label>
-                    <div class="flex gap-1.5">
-                      <input id="memo-input-${place.uid}" type="text" value="${escapeHtml(singleMemoValue)}" placeholder="메모를 한 줄로 입력하세요" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-indigo-500" />
-                      <button onclick="updatePlaceMemo(${currentDay.dayNumber}, '${place.uid}', document.getElementById('memo-input-${place.uid}').value)" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-bold shrink-0">저장</button>
-                    </div>
-                  </div>
-                </div>
-              `;"""
-
-assert old_place_card_block in code, "old_place_card_block not found"
-code = code.replace(old_place_card_block, new_place_card_block, 1)
-
-# 3. Remove bottom text below search map ("🔍 검색 결과 ...곳 · 선택: ...")
-old_search_map_links = """              <div class="map-links">
-                <span id="search-results-count">🔍 검색 결과 ${results.length}곳</span>
-                <span id="search-selected-label">${selectedItem ? `· 선택: ${escapeHtml(selectedItem.name)}` : ''}</span>
-              </div>"""
-
-assert old_search_map_links in code, "old_search_map_links not found"
-code = code.replace(old_search_map_links, "", 1)
-
-with open("index.html", "w", encoding="utf-8") as f:
-    f.write(code)
-
-with open("index.html", "r", encoding="utf-8") as check_f:
-    written = check_f.read()
-
-scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", written, flags=re.S | re.I)
-print("Updated bytes:", len(written))
-print("Lines:", len(written.splitlines()))
-for i, s in enumerate(scripts):
-    if s.strip():
-        print(f"Script {i}: len={len(s)}, braces={s.count('{')}/{s.count('}')}, parens={s.count('(')}/{s.count(')')}")
+    const METRO_REGIONS = [
+      { name: '서울특별시', lat: 37.5665, lng: 126.9780 },
+      { name: '부산광역시', lat: 35.1796, lng: 129.0756 },
+      { name: '대구광역시', lat: 35.8714, lng: 128.6014 },
+      { name: '인천광역시', lat: 37.4563, lng: 126.7052 },
+      { name: '대전광역시', lat: 36.3504, lng: 127.3845 },
+      { name: '울산광역시', lat: 35.5384, lng: 129.3114 },
+      { name: '세종특별자치시', lat: 36.4800, lng: 127.2890 },
+      { name: '전남광주통합특별시', lat: 35.1595, lng: 126.8526 },
+      { name: '경기도', lat: 37.4138, lng: 127.5183 },
+      { name: '충청북도', lat: 36.6357, lng: 127.4914 },
+      { name: '충청남도', lat:
