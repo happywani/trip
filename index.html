@@ -1,0 +1,1938 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>내 여행 · 공동 여행 플래너 (Supabase)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    .leaflet-container { z-index: 0; }
+    .map-links { display: flex; gap: 12px; flex-wrap: wrap; padding: 8px 12px; font-size: 12px; color: #4338ca; }
+    :root {
+      --primary: #4f46e5;
+      --primary-dark: #4338ca;
+      --text-main: #111827;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Noto Sans KR', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #eef1f7;
+      color: var(--text-main);
+      overflow-x: hidden;
+    }
+    .app-shell {
+      width: 100%;
+      max-width: 460px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      background-color: #ffffff;
+      position: relative;
+      box-shadow: 0 20px 60px rgba(15, 23, 42, 0.12);
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .custom-pin {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      font-weight: 800;
+      font-size: 12px;
+      color: #ffffff;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.25);
+    }
+    .timeline-line {
+      position: absolute;
+      left: 13px;
+      top: 14px;
+      bottom: -14px;
+      width: 2px;
+      background-color: #e5e7eb;
+      z-index: 0;
+    }
+    .distance-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      color: #374151;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(10px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-pop { animation: popIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+  </style>
+</head>
+<body>
+  <div id="app" class="app-shell"></div>
+  <div id="toast-container" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[100] w-[92%] max-w-[420px] pointer-events-none flex flex-col gap-2"></div>
+  <div id="modal-root" class="fixed inset-0 z-[90] hidden items-end sm:items-center justify-center bg-black/45 backdrop-blur-[1px]"></div>
+
+  <script>
+    const SETTINGS_KEY = 'collab_trip_supabase_settings_v1';
+    const PIN_COLORS = ['#7c3aed', '#14b8a6', '#f43f5e', '#f59e0b', '#8b5cf6', '#0ea5e9'];
+
+    // GitHub Pages 배포 시 아래 url과 anonKey를 미리 넣어두면
+    // PC·모바일에서 별도 키 입력 없이 바로 이메일 로그인이 가능합니다.
+    const EMBEDDED_SUPABASE = {
+      url: '',
+      anonKey: ''
+    };
+
+    const DEFAULT_SETTINGS = {
+      supabaseUrl: EMBEDDED_SUPABASE.url,
+      supabaseAnonKey: EMBEDDED_SUPABASE.anonKey,
+      cartoApiKey: 'cb1_5m54_1_7afbad8f67cf19ea92d41ce6',
+      editorName: ''
+    };
+
+    const DESTINATION_PRESETS = [
+      {
+        key: 'gyeongju',
+        keywords: ['경주'],
+        label: '경주',
+        center: { lat: 35.8562, lng: 129.2247 },
+        places: [
+          { id: 'rec-gj-hwangridan', name: '황리단길', category: '카페/거리', area: '황남동', description: '한옥 감성 카페와 맛집, 소품샵이 모여 있는 경주의 대표 산책 거리', rating: 4.7, reviewCount: 528, reservable: false, lat: 35.8384, lng: 129.2097, note: '한옥 카페 & 맛집 투어' },
+          { id: 'rec-gj-daereungwon', name: '대릉원', category: '관광명소', area: '황남동', description: '신라 왕릉들이 완만한 곡선을 그리며 펼쳐진 탁 트인 고분 공원', rating: 4.8, reviewCount: 642, reservable: true, lat: 35.8382, lng: 129.2116, note: '천마총 & 고분 산책' },
+          { id: 'rec-gj-cheomseongdae', name: '첨성대', category: '관광명소', area: '인왕동', description: '동양 최고의 천문 관측대로 알려진 경주 랜드마크', rating: 4.6, reviewCount: 491, reservable: false, lat: 35.8347, lng: 129.2190, note: '고분 & 꽃밭 포토존' },
+          { id: 'rec-gj-donggung', name: '동궁과 월지', category: '야경명소', area: '인왕동', description: '연못 위로 비치는 신라 궁궐 건축물의 야경이 아름다운 명소', rating: 4.9, reviewCount: 815, reservable: true, lat: 35.8343, lng: 129.2267, note: '일몰 후 야경 산책' },
+          { id: 'rec-gj-gyochon', name: '교촌한옥마을', category: '문화/한옥', area: '교동', description: '전통 한옥과 교리김밥, 한옥 골목 산책길을 즐길 수 있는 명소', rating: 4.6, reviewCount: 384, reservable: false, lat: 35.8298, lng: 129.2145, note: '한옥 골목 산책 & 먹거리' },
+          { id: 'rec-gj-bulguksa', name: '불국사', category: '문화유산', area: '진현동', description: '다보탑과 석가탑을 품은 유네스코 세계문화유산 사찰', rating: 4.8, reviewCount: 730, reservable: true, lat: 35.7898, lng: 129.3321, note: '토함산 자락 사찰 관람' }
+        ]
+      },
+      {
+        key: 'busan',
+        keywords: ['부산'],
+        label: '부산',
+        center: { lat: 35.1796, lng: 129.0756 },
+        places: [
+          { id: 'rec-bs-haeundae', name: '해운대 해수욕장', category: '관광명소', area: '해운대구', description: '넓은 백사장과 해변 산책로가 어우러진 부산 대표 해변', rating: 4.7, reviewCount: 920, reservable: false, lat: 35.1587, lng: 129.1604, note: '해변 산책 & 블루라인파크' },
+          { id: 'rec-bs-gwangalli', name: '광안리 해변', category: '야경명소', area: '수영구', description: '광안대교 전망과 오션뷰 카페, 해변 산책이 인기인 명소', rating: 4.8, reviewCount: 780, reservable: false, lat: 35.1532, lng: 129.1189, note: '광안대교 야경 감상' },
+          { id: 'rec-bs-gamcheon', name: '감천문화마을', category: '관광명소', area: '사하구', description: '계단식 알록달록한 집들과 골목길 벽화가 어우러진 문화마을', rating: 4.6, reviewCount: 615, reservable: false, lat: 35.0975, lng: 129.0106, note: '골목 투어 & 전망대' }
+        ]
+      },
+      {
+        key: 'jeju',
+        keywords: ['제주'],
+        label: '제주',
+        center: { lat: 33.4996, lng: 126.5312 },
+        places: [
+          { id: 'rec-jj-aewol', name: '애월 한담해안산책로', category: '관광명소', area: '애월', description: '에메랄드빛 바다를 따라 걷기 좋은 해안 산책로와 카페 거리', rating: 4.7, reviewCount: 610, reservable: false, lat: 33.4616, lng: 126.3102, note: '바다뷰 카페 & 산책' },
+          { id: 'rec-jj-seongsan', name: '성산일출봉', category: '관광명소', area: '성산', description: '바다 위로 솟아오른 분화구 지형이 장관인 제주 대표 명소', rating: 4.8, reviewCount: 890, reservable: true, lat: 33.4581, lng: 126.9425, note: '일출/해안 드라이브' }
+        ]
+      },
+      {
+        key: 'seoul',
+        keywords: ['서울'],
+        label: '서울',
+        center: { lat: 37.5665, lng: 126.9780 },
+        places: [
+          { id: 'rec-sl-bukchon', name: '북촌한옥마을', category: '관광명소', area: '종로구', description: '전통 한옥 골목과 갤러리, 카페가 어우러진 도심 산책 명소', rating: 4.6, reviewCount: 480, reservable: false, lat: 37.5826, lng: 126.9830, note: '한옥 골목 산책' },
+          { id: 'rec-sl-seongsu', name: '성수동 카페거리', category: '카페/쇼핑', area: '성동구', description: '개성 있는 베이커리 카페와 팝업스토어, 편집숍이 모인 핫플레이스', rating: 4.7, reviewCount: 710, reservable: false, lat: 37.5445, lng: 127.0558, note: '카페 투어 & 쇼핑' }
+        ]
+      },
+      {
+        key: 'gangneung',
+        keywords: ['강릉'],
+        label: '강릉',
+        center: { lat: 37.7519, lng: 128.8761 },
+        places: [
+          { id: 'rec-gn-anmok', name: '안목해변 카페거리', category: '카페/해변', area: '견소동', description: '동해 바다를 바라보며 커피를 즐길 수 있는 강릉 대표 해변', rating: 4.7, reviewCount: 590, reservable: false, lat: 37.7724, lng: 128.9472, note: '오션뷰 커피 타임' }
+        ]
+      }
+    ];
+
+    const INITIAL_MY_PLACES = [
+      { id: 'mine-gj-1', name: '교촌마을 최부자집', category: '문화/한옥', area: '교동', description: '경주 교촌한옥마을의 전통 한옥과 교리김밥 골목 근처 명소', rating: 4.6, reviewCount: 84, reservable: false, lat: 35.8298, lng: 129.2145, note: '한옥 골목 산책' },
+      { id: 'mine-bs-1', name: '해운대 블루라인파크 미포정거장', category: '테마/체험', area: '해운대구', description: '해안선을 따라 달리는 해변열차와 스카이캡슐 탑승지', rating: 4.8, reviewCount: 132, reservable: true, lat: 35.1631, lng: 129.1645, note: '해변열차 탑승' }
+    ];
+
+    function uuid() {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+        return window.crypto.randomUUID();
+      }
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+        const r = (Math.random() * 16) | 0;
+        const v = c === 'x' ? r : (r & 0x3) | 0x8;
+        return v.toString(16);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const el = document.createElement('div');
+      el.className = 'bg-gray-900/95 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg text-center animate-pop';
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2600);
+    }
+
+    function loadSettings() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const raw = localStorage.getItem(SETTINGS_KEY);
+        const parsed = raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : { ...DEFAULT_SETTINGS };
+        if (params.get('sb_url')) parsed.supabaseUrl = params.get('sb_url').trim();
+        if (params.get('sb_key')) parsed.supabaseAnonKey = params.get('sb_key').trim();
+        if (!parsed.supabaseUrl && EMBEDDED_SUPABASE.url) parsed.supabaseUrl = EMBEDDED_SUPABASE.url;
+        if (!parsed.supabaseAnonKey && EMBEDDED_SUPABASE.anonKey) parsed.supabaseAnonKey = EMBEDDED_SUPABASE.anonKey;
+        return parsed;
+      } catch {
+        return { ...DEFAULT_SETTINGS };
+      }
+    }
+
+    function saveSettingsToStorage(next) {
+      try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+      } catch (e) {
+        console.warn('설정 저장 실패:', e);
+      }
+    }
+
+    let settings = loadSettings();
+    let supabaseClient = null;
+    let currentUser = null;
+    let realtimeSubscription = null;
+    let pollingTimer = null;
+
+    let appState = {
+      activeView: 'trips',
+      activeTripId: null,
+      activeDayId: null,
+      isEditMode: false,
+      fabExpanded: false,
+      searchTab: 'recommended',
+      searchQuery: '',
+      mySavedPlaces: INITIAL_MY_PLACES.slice(),
+      trips: [],
+      daysByTrip: {},
+      itemsByDay: {},
+      membersByTrip: {},
+      pendingInvites: [],
+      authMode: 'login',
+      authEmail: '',
+      authPassword: '',
+      authMessage: '',
+      loadingData: false
+    };
+
+    function getCurrentActorLabel() {
+      if (settings.editorName && settings.editorName.trim()) return settings.editorName.trim();
+      if (currentUser?.email) return currentUser.email.split('@')[0];
+      return '여행자';
+    }
+
+    function isSupabaseConfigured() {
+      return Boolean((settings.supabaseUrl || '').trim() && (settings.supabaseAnonKey || '').trim());
+    }
+
+    function initSupabaseClient() {
+      if (!isSupabaseConfigured() || !window.supabase) {
+        supabaseClient = null;
+        return null;
+      }
+      supabaseClient = window.supabase.createClient(
+        settings.supabaseUrl.trim(),
+        settings.supabaseAnonKey.trim(),
+        {
+          auth: {
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: true
+          }
+        }
+      );
+      return supabaseClient;
+    }
+
+    async function bootstrapAuthAndData() {
+      initSupabaseClient();
+      const urlParams = new URLSearchParams(window.location.search);
+      const inviteTripId = urlParams.get('trip');
+      const inviteToken = urlParams.get('invite');
+
+      if (!supabaseClient) {
+        renderApp();
+        return;
+      }
+
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      currentUser = session?.user || null;
+
+      supabaseClient.auth.onAuthStateChange(async (_event, nextSession) => {
+        currentUser = nextSession?.user || null;
+        if (currentUser) {
+          if (inviteTripId) {
+            await acceptInviteIfPresent(inviteTripId, inviteToken);
+          }
+          await refreshAllWorkspaceData({ tripIdHint: inviteTripId });
+          subscribeRealtime();
+        } else {
+          teardownRealtime();
+          appState.trips = [];
+          appState.daysByTrip = {};
+          appState.itemsByDay = {};
+          appState.membersByTrip = {};
+          appState.pendingInvites = [];
+          appState.activeView = 'trips';
+          renderApp();
+        }
+      });
+
+      if (currentUser) {
+        if (inviteTripId) {
+          await acceptInviteIfPresent(inviteTripId, inviteToken);
+        }
+        await refreshAllWorkspaceData({ tripIdHint: inviteTripId });
+        subscribeRealtime();
+      } else {
+        renderApp();
+      }
+    }
+
+    async function acceptInviteIfPresent(tripId, token) {
+      if (!supabaseClient || !currentUser || !tripId) return;
+      try {
+        const emailLower = (currentUser.email || '').toLowerCase();
+        const { data: rows } = await supabaseClient
+          .from('trip_members')
+          .select('*')
+          .eq('trip_id', tripId);
+
+        const match = (rows || []).find(r =>
+          (token && r.invite_token === token) ||
+          (r.invited_email && r.invited_email.toLowerCase() === emailLower) ||
+          r.user_id === currentUser.id
+        );
+
+        if (match) {
+          await supabaseClient
+            .from('trip_members')
+            .update({
+              user_id: currentUser.id,
+              member_email: currentUser.email,
+              display_name: settings.editorName || currentUser.email.split('@')[0],
+              status: 'accepted',
+              accepted_at: new Date().toISOString()
+            })
+            .eq('id', match.id);
+          showToast('여행 초대가 수락되었습니다. 함께 일정을 편집할 수 있습니다.');
+        }
+      } catch (e) {
+        console.warn('초대 수락 확인 중 오류:', e);
+      }
+    }
+
+    async function refreshAllWorkspaceData(opts = {}) {
+      if (!supabaseClient || !currentUser) return;
+      appState.loadingData = true;
+      try {
+        const emailLower = (currentUser.email || '').toLowerCase();
+
+        const { data: memberRows, error: memErr } = await supabaseClient
+          .from('trip_members')
+          .select('*')
+          .or(`user_id.eq.${currentUser.id},invited_email.ilike.${emailLower},member_email.ilike.${emailLower}`);
+
+        if (memErr) throw memErr;
+
+        const acceptedTripIds = Array.from(new Set(
+          (memberRows || [])
+            .filter(m => m.status === 'accepted' || m.user_id === currentUser.id || m.role === 'owner')
+            .map(m => m.trip_id)
+        ));
+
+        appState.pendingInvites = (memberRows || []).filter(m =>
+          m.status === 'invited' && m.user_id !== currentUser.id
+        );
+
+        let trips = [];
+        if (acceptedTripIds.length > 0) {
+          const { data: tripRows, error: tripErr } = await supabaseClient
+            .from('trips')
+            .select('*')
+            .in('id', acceptedTripIds)
+            .order('updated_at', { ascending: false });
+          if (tripErr) throw tripErr;
+          trips = tripRows || [];
+        }
+
+        if (trips.length === 0 && !opts.skipStarter) {
+          const starterTripId = uuid();
+          const day1Id = uuid();
+          const day2Id = uuid();
+          const starterTrip = {
+            id: starterTripId,
+            title: '경주 한옥·야경 여행',
+            date_range_text: '2026.12.11-2026.12.13',
+            short_date_text: '2026.12.11 - 12.13',
+            owner_id: currentUser.id,
+            updated_at: new Date().toISOString()
+          };
+          await supabaseClient.from('trips').insert(starterTrip);
+          await supabaseClient.from('trip_members').insert({
+            id: uuid(),
+            trip_id: starterTripId,
+            user_id: currentUser.id,
+            member_email: currentUser.email,
+            invited_email: currentUser.email,
+            display_name: getCurrentActorLabel(),
+            role: 'owner',
+            status: 'accepted',
+            invite_token: uuid()
+          });
+          await supabaseClient.from('trip_days').insert([
+            { id: day1Id, trip_id: starterTripId, day_number: 1, label: 'Day 1', date_label: '12/11' },
+            { id: day2Id, trip_id: starterTripId, day_number: 2, label: 'Day 2', date_label: '12/12' }
+          ]);
+          await supabaseClient.from('schedule_items').insert([
+            {
+              id: uuid(),
+              trip_id: starterTripId,
+              day_id: day1Id,
+              item_type: 'place',
+              name: '황리단길',
+              category: '카페/거리',
+              area: '황남동',
+              reservable: false,
+              note: '한옥 카페 & 점심 식사',
+              memo_text: '',
+              lat: 35.8384,
+              lng: 129.2097,
+              sort_order: 10,
+              version: 1,
+              updated_by: getCurrentActorLabel(),
+              updated_at: new Date().toISOString()
+            },
+            {
+              id: uuid(),
+              trip_id: starterTripId,
+              day_id: day1Id,
+              item_type: 'memo',
+              name: '',
+              category: '',
+              area: '',
+              reservable: false,
+              note: '',
+              memo_text: '저녁 먹고 동궁과 월지 야경 산책',
+              lat: null,
+              lng: null,
+              sort_order: 20,
+              version: 1,
+              updated_by: getCurrentActorLabel(),
+              updated_at: new Date().toISOString()
+            }
+          ]);
+          return await refreshAllWorkspaceData({ skipStarter: true, tripIdHint: starterTripId });
+        }
+
+        appState.trips = trips;
+
+        const daysByTrip = {};
+        const membersByTrip = {};
+        const allDayIds = [];
+
+        if (acceptedTripIds.length > 0) {
+          const { data: dayRows } = await supabaseClient
+            .from('trip_days')
+            .select('*')
+            .in('trip_id', acceptedTripIds)
+            .order('day_number', { ascending: true });
+
+          for (const d of (dayRows || [])) {
+            if (!daysByTrip[d.trip_id]) daysByTrip[d.trip_id] = [];
+            daysByTrip[d.trip_id].push(d);
+            allDayIds.push(d.id);
+          }
+
+          const { data: allMemRows } = await supabaseClient
+            .from('trip_members')
+            .select('*')
+            .in('trip_id', acceptedTripIds);
+
+          for (const m of (allMemRows || [])) {
+            if (!membersByTrip[m.trip_id]) membersByTrip[m.trip_id] = [];
+            membersByTrip[m.trip_id].push(m);
+          }
+        }
+
+        appState.daysByTrip = daysByTrip;
+        appState.membersByTrip = membersByTrip;
+
+        const itemsByDay = {};
+        if (allDayIds.length > 0) {
+          const { data: itemRows } = await supabaseClient
+            .from('schedule_items')
+            .select('*')
+            .in('day_id', allDayIds)
+            .order('sort_order', { ascending: true })
+            .order('created_at', { ascending: true });
+
+          for (const it of (itemRows || [])) {
+            if (!itemsByDay[it.day_id]) itemsByDay[it.day_id] = [];
+            itemsByDay[it.day_id].push(it);
+          }
+        }
+        appState.itemsByDay = itemsByDay;
+
+        if (opts.tripIdHint && trips.some(t => t.id === opts.tripIdHint)) {
+          appState.activeTripId = opts.tripIdHint;
+          appState.activeView = 'detail';
+        } else if (!appState.activeTripId && trips.length > 0) {
+          appState.activeTripId = trips[0].id;
+        }
+
+        const curTrip = getActiveTrip();
+        if (curTrip) {
+          const tDays = appState.daysByTrip[curTrip.id] || [];
+          if (!tDays.some(d => d.id === appState.activeDayId)) {
+            appState.activeDayId = tDays[0]?.id || null;
+          }
+        }
+      } catch (e) {
+        console.warn('데이터 불러오기 오류:', e);
+        showToast('데이터 동기화 중 오류가 발생했습니다. 테이블/권한 설정을 확인하세요.');
+      } finally {
+        appState.loadingData = false;
+        renderApp({ preserveSearchFocus: true });
+      }
+    }
+
+    function teardownRealtime() {
+      if (realtimeSubscription && supabaseClient) {
+        try {
+          supabaseClient.removeChannel(realtimeSubscription);
+        } catch {}
+        realtimeSubscription = null;
+      }
+      if (pollingTimer) {
+        clearInterval(pollingTimer);
+        pollingTimer = null;
+      }
+    }
+
+    function subscribeRealtime() {
+      teardownRealtime();
+      if (!supabaseClient || !currentUser) return;
+
+      realtimeSubscription = supabaseClient
+        .channel('trip-collab-channel')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'schedule_items' }, async payload => {
+          const actor = payload.new?.updated_by || payload.old?.updated_by;
+          if (!(actor && actor === getCurrentActorLabel() && payload.eventType === 'UPDATE')) {
+            showToast(`🔄 ${actor || '동료'}님의 변경이 반영되었습니다.`);
+          }
+          await refreshAllWorkspaceData();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_days' }, async () => {
+          await refreshAllWorkspaceData();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'trips' }, async () => {
+          await refreshAllWorkspaceData();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_members' }, async () => {
+          await refreshAllWorkspaceData();
+        })
+        .subscribe();
+
+      pollingTimer = setInterval(() => {
+        if (supabaseClient && currentUser && !appState.loadingData && document.visibilityState === 'visible') {
+          refreshAllWorkspaceData();
+        }
+      }, 6000);
+    }
+
+    async function handleEmailAuthSubmit(e) {
+      e.preventDefault();
+      if (!supabaseClient) {
+        openSettingsModal();
+        return;
+      }
+      const email = (document.getElementById('auth-email')?.value || '').trim();
+      const password = document.getElementById('auth-password')?.value || '';
+      appState.authEmail = email;
+      appState.authMessage = '';
+
+      if (!email || password.length < 6) {
+        appState.authMessage = '이메일과 6자 이상의 비밀번호를 입력해 주세요.';
+        renderApp();
+        return;
+      }
+
+      if (appState.authMode === 'signup') {
+        const { data, error } = await supabaseClient.auth.signUp({ email, password });
+        if (error) {
+          appState.authMessage = `회원가입 실패: ${error.message}`;
+          renderApp();
+          return;
+        }
+        if (data.session) {
+          showToast('회원가입 및 로그인이 완료되었습니다!');
+        } else {
+          appState.authMessage = '인증 메일을 발송했습니다. 이메일 확인 후 로그인해 주세요.';
+          renderApp();
+        }
+      } else {
+        const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) {
+          appState.authMessage = `로그인 실패: ${error.message}`;
+          renderApp();
+          return;
+        }
+        showToast('이메일 로그인 성공!');
+      }
+    }
+
+    async function handleSignOut() {
+      if (!supabaseClient) return;
+      await supabaseClient.auth.signOut();
+      showToast('로그아웃되었습니다.');
+    }
+
+    function getActiveTrip() {
+      return appState.trips.find(t => t.id === appState.activeTripId) || appState.trips[0] || null;
+    }
+
+    function getActiveDays(trip = getActiveTrip()) {
+      if (!trip) return [];
+      return appState.daysByTrip[trip.id] || [];
+    }
+
+    function getActiveDay(trip = getActiveTrip()) {
+      const days = getActiveDays(trip);
+      if (days.length === 0) return null;
+      return days.find(d => d.id === appState.activeDayId) || days[0];
+    }
+
+    function getDayItems(dayId) {
+      return (appState.itemsByDay[dayId] || []).slice().sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    }
+
+    function getNumberedPlaces(day) {
+      if (!day) return [];
+      const items = getDayItems(day.id);
+      let num = 0;
+      return items
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => item.item_type === 'place')
+        .map(({ item, idx }) => {
+          num += 1;
+          return {
+            ...item,
+            orderNumber: num,
+            color: PIN_COLORS[(num - 1) % PIN_COLORS.length],
+            idx
+          };
+        });
+    }
+
+    function detectMatchedDestinations(trip, day = null) {
+      const sources = [];
+      if (trip?.title) sources.push(trip.title);
+      if (day) {
+        getDayItems(day.id).forEach(it => {
+          if (it.name) sources.push(it.name);
+          if (it.area) sources.push(it.area);
+        });
+      }
+      const joined = sources.join(' ');
+      const matched = DESTINATION_PRESETS.filter(p => p.keywords.some(k => joined.includes(k)));
+      return matched.length > 0 ? matched : [DESTINATION_PRESETS[0]];
+    }
+
+    function getDestinationContext(trip = getActiveTrip(), day = getActiveDay(trip)) {
+      const matched = detectMatchedDestinations(trip, day);
+      const primary = matched[0];
+      let center = { ...primary.center };
+      const firstPlace = day ? getDayItems(day.id).find(i => i.item_type === 'place' && typeof i.lat === 'number' && typeof i.lng === 'number') : null;
+      if (firstPlace && !(trip?.title || '').includes(primary.label)) {
+        center = { lat: firstPlace.lat, lng: firstPlace.lng };
+      }
+      return {
+        matched,
+        primary,
+        label: matched.map(m => m.label).join('·'),
+        center,
+        recommendedPlaces: matched.flatMap(m => m.places)
+      };
+    }
+
+    function calculateDistanceMeters(lat1, lng1, lat2, lng2) {
+      if ([lat1, lng1, lat2, lng2].some(v => typeof v !== 'number' || !Number.isFinite(v))) return 0;
+      const R = 6371000;
+      const toRad = d => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatDistance(meters) {
+      if (!meters || meters <= 0) return '0m';
+      return meters < 1000 ? `${Math.round(meters)}m` : `${(meters / 1000).toFixed(1)}km`;
+    }
+
+    function renderSetupOrLoginScreen() {
+      const configured = isSupabaseConfigured();
+      return `
+        <div class="flex-1 flex flex-col bg-white p-6 justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-6">
+              <div class="inline-flex items-center gap-2 bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-xs font-bold">
+                <span>✈️ 공동 여행 플래너</span>
+              </div>
+              <button type="button" onclick="openSettingsModal()" class="text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-full">
+                ⚙️ Supabase 설정
+              </button>
+            </div>
+
+            <h1 class="text-2xl font-extrabold text-gray-900 tracking-tight leading-snug">
+              PC·모바일에서 같은 주소로<br/>함께 만드는 여행 일정
+            </h1>
+            <p class="text-sm text-gray-500 mt-2 leading-relaxed">
+              이메일 로그인으로 접속하고 초대받은 동료와 함께 일정을 편집하세요. 장소와 메모를 개별 항목 단위로 저장해 동시 수정 충돌을 줄입니다.
+            </p>
+
+            ${!configured ? `
+              <div class="mt-5 rounded-2xl bg-amber-50 border border-amber-200 p-4 space-y-2.5">
+                <div class="text-xs font-extrabold text-amber-900">1단계: Supabase 프로젝트 연결이 필요합니다</div>
+                <p class="text-xs text-amber-800 leading-relaxed">
+                  무료 Supabase 프로젝트를 만든 뒤 <strong>Project URL</strong>과 <strong>anon public key</strong>를 입력해 주세요. 한 번 설정하면 이 브라우저에 저장됩니다.
+                </p>
+                <button type="button" onclick="openSettingsModal()" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">
+                  Supabase URL & Key 입력하기
+                </button>
+              </div>
+            ` : `
+              <div class="mt-6 rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
+                <div class="flex gap-2 mb-4 bg-gray-200/80 p-1 rounded-xl">
+                  <button type="button" onclick="appState.authMode='login'; appState.authMessage=''; renderApp();" class="flex-1 py-2 rounded-lg text-xs font-bold ${appState.authMode === 'login' ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-600'}">
+                    이메일 로그인
+                  </button>
+                  <button type="button" onclick="appState.authMode='signup'; appState.authMessage=''; renderApp();" class="flex-1 py-2 rounded-lg text-xs font-bold ${appState.authMode === 'signup' ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-600'}">
+                    이메일 회원가입
+                  </button>
+                </div>
+
+                <form onsubmit="handleEmailAuthSubmit(event)" class="space-y-3">
+                  <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">이메일 주소</label>
+                    <input id="auth-email" type="email" required value="${escapeHtml(appState.authEmail)}" placeholder="traveler@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">비밀번호 (6자 이상)</label>
+                    <input id="auth-password" type="password" required minlength="6" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm" />
+                  </div>
+                  ${appState.authMessage ? `<div class="text-xs font-semibold text-rose-600 bg-rose-50 p-2.5 rounded-xl">${escapeHtml(appState.authMessage)}</div>` : ''}
+                  <button type="submit" class="w-full py-3 rounded-xl bg-[#4f46e5] hover:bg-[#4338ca] text-white text-sm font-bold shadow-sm transition">
+                    ${appState.authMode === 'signup' ? '이메일로 회원가입' : '이메일로 로그인'}
+                  </button>
+                </form>
+              </div>
+            `}
+          </div>
+
+          <div class="pt-6 border-t border-gray-100 text-[11px] text-gray-400 leading-relaxed">
+            초대 링크를 받은 경우 로그인 즉시 해당 여행 멤버로 연결됩니다.
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTripsScreen() {
+      const inviteBannerHtml = (appState.pendingInvites || []).map(inv => `
+        <div class="rounded-2xl bg-indigo-50 border border-indigo-200 p-3.5 flex items-center justify-between gap-2">
+          <div class="text-xs text-indigo-950">
+            <span class="font-extrabold">초대받은 여행이 있습니다</span><br/>
+            <span class="text-indigo-700">방 ID: ${escapeHtml(String(inv.trip_id).slice(0, 8))}</span>
+          </div>
+          <button type="button" onclick="acceptInviteById('${escapeHtml(inv.trip_id)}', '${escapeHtml(inv.invite_token || '')}')" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold shrink-0">
+            초대 수락
+          </button>
+        </div>
+      `).join('');
+
+      const tripCardsHtml = appState.trips.map(trip => {
+        const days = getActiveDays(trip);
+        const placeCount = days.reduce((sum, d) => sum + getDayItems(d.id).filter(i => i.item_type === 'place').length, 0);
+        const memberCount = (appState.membersByTrip[trip.id] || []).filter(m => m.status === 'accepted').length || 1;
+        return `
+          <div onclick="openTripDetail('${escapeHtml(trip.id)}')" class="flex items-center justify-between py-3 px-2 -mx-2 rounded-2xl hover:bg-gray-50 active:bg-gray-100 transition cursor-pointer">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-14 h-14 rounded-full bg-indigo-600 text-white font-extrabold text-sm flex items-center justify-center shrink-0 shadow-xs">
+                ${escapeHtml((trip.title || '여행').slice(0, 2))}
+              </div>
+              <div class="min-w-0">
+                <div class="font-bold text-[16px] text-gray-900 truncate">${escapeHtml(trip.title)}</div>
+                <div class="text-[12.5px] text-gray-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                  <span>${escapeHtml(trip.short_date_text || trip.date_range_text)}</span>
+                  <span>•</span>
+                  <span class="text-indigo-600 font-semibold">${days.length}일 · 장소 ${placeCount}곳</span>
+                  <span>•</span>
+                  <span class="text-emerald-700 font-medium">참여 ${memberCount}명</span>
+                </div>
+              </div>
+            </div>
+            <button type="button" onclick="event.stopPropagation(); openInviteAndShareModal('${escapeHtml(trip.id)}')" class="p-2 text-gray-400 hover:text-indigo-600 rounded-full hover:bg-indigo-50 transition" title="초대 및 공유">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+              </svg>
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="flex-1 flex flex-col bg-white">
+          <header class="sticky top-0 z-20 bg-white/95 backdrop-blur px-4 h-14 flex items-center justify-between border-b border-gray-100">
+            <div class="flex items-center gap-2 min-w-0">
+              <h1 class="text-[17px] font-bold text-gray-900 tracking-tight truncate">내 여행</h1>
+              <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full truncate max-w-[140px]">
+                ${escapeHtml(currentUser?.email || '')}
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="openSettingsModal()" class="text-xs font-semibold px-2.5 py-1.5 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700">
+                ⚙️ 설정
+              </button>
+              <button type="button" onclick="handleSignOut()" class="text-xs font-semibold px-2.5 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600">
+                로그아웃
+              </button>
+            </div>
+          </header>
+
+          <div class="p-5 space-y-5 flex-1">
+            ${inviteBannerHtml}
+
+            <button type="button" onclick="openCreateTripModal()" class="w-full text-left bg-[#f4f3ff] hover:bg-[#eceaff] active:scale-[0.99] transition rounded-2xl p-4 flex items-center gap-4 border border-indigo-100/80">
+              <div class="w-11 h-11 rounded-full bg-[#4f46e5] text-white flex items-center justify-center shadow-sm shrink-0">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+              </div>
+              <div>
+                <div class="text-[15px] font-bold text-gray-900">여행 일정 만들기</div>
+                <div class="text-[12.5px] text-gray-500 mt-0.5">새 일정을 만들고 동료를 이메일이나 링크로 초대하세요.</div>
+              </div>
+            </button>
+
+            <section>
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-[14px] font-bold text-gray-900">참여 중인 여행</h2>
+                <span class="text-[11px] text-emerald-600 font-semibold bg-emerald-50 px-2.5 py-0.5 rounded-full">
+                  ● 항목별 실시간 동기화
+                </span>
+              </div>
+              <div class="divide-y divide-gray-50">
+                ${tripCardsHtml || '<div class="text-center py-10 text-sm text-gray-400">표시할 여행이 없습니다. 새 여행을 만들어 보세요!</div>'}
+              </div>
+            </section>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTripDetailScreen() {
+      const trip = getActiveTrip();
+      const days = getActiveDays(trip);
+      const day = getActiveDay(trip);
+      if (!trip || !day) return '';
+
+      const items = getDayItems(day.id);
+      const numberedPlaces = getNumberedPlaces(day);
+      const members = (appState.membersByTrip[trip.id] || []).filter(m => m.status === 'accepted');
+
+      const dayTabsHtml = days.map(d => {
+        const isSelected = d.id === day.id;
+        return `
+          <button type="button" onclick="selectDayById('${escapeHtml(d.id)}')" class="px-4 py-1.5 rounded-full text-[13px] font-bold whitespace-nowrap transition shrink-0 ${
+            isSelected ? 'bg-[#4f46e5] text-white shadow-sm' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+          }">
+            ${escapeHtml(d.label)}
+          </button>
+        `;
+      }).join('');
+
+      let placeCounter = 0;
+      let prevCoord = null;
+      const timelineRows = [];
+
+      items.forEach(item => {
+        if (item.item_type === 'place') {
+          placeCounter += 1;
+          const pinColor = PIN_COLORS[(placeCounter - 1) % PIN_COLORS.length];
+
+          if (prevCoord && typeof item.lat === 'number' && typeof item.lng === 'number') {
+            const dist = calculateDistanceMeters(prevCoord.lat, prevCoord.lng, item.lat, item.lng);
+            timelineRows.push(`
+              <div class="relative flex items-center gap-3 py-1.5">
+                <div class="timeline-line"></div>
+                <div class="relative z-10 w-7 flex justify-center shrink-0"><span class="w-2 h-2 rounded-full bg-gray-400"></span></div>
+                <div class="distance-badge"><span>${formatDistance(dist)}</span></div>
+              </div>
+            `);
+          }
+          if (typeof item.lat === 'number' && typeof item.lng === 'number') {
+            prevCoord = { lat: item.lat, lng: item.lng };
+          }
+
+          const editBtns = appState.isEditMode ? `
+            <div class="flex items-center gap-1 mt-2.5 pt-2 border-t border-gray-100">
+              <button type="button" onclick="event.stopPropagation(); reorderItem('${escapeHtml(item.id)}', -1)" class="px-2.5 py-1 text-xs font-semibold bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-700">↑ 위로</button>
+              <button type="button" onclick="event.stopPropagation(); reorderItem('${escapeHtml(item.id)}', 1)" class="px-2.5 py-1 text-xs font-semibold bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-700">↓ 아래로</button>
+              <button type="button" onclick="event.stopPropagation(); deleteScheduleItem('${escapeHtml(item.id)}')" class="ml-auto px-2.5 py-1 text-xs font-semibold bg-rose-50 hover:bg-rose-100 rounded-lg text-rose-600">삭제</button>
+            </div>
+          ` : '';
+
+          timelineRows.push(`
+            <div class="relative flex items-start gap-3 pb-4">
+              <div class="timeline-line"></div>
+              <div class="relative z-10 w-7 shrink-0 pt-3 flex justify-center">
+                <span style="background-color: ${pinColor}" class="w-6 h-6 rounded-full text-white text-[11px] font-extrabold flex items-center justify-center shadow-xs">${placeCounter}</span>
+              </div>
+              <div onclick="openEditPlaceNoteModal('${escapeHtml(item.id)}')" class="flex-1 bg-white border border-gray-200/90 hover:border-indigo-200 rounded-2xl p-3.5 shadow-[0_2px_8px_rgba(15,23,42,0.04)] cursor-pointer transition">
+                <div class="font-bold text-[15px] text-gray-900">${escapeHtml(item.name)}</div>
+                <div class="text-[12px] text-gray-400 mt-0.5 flex items-center gap-1.5">
+                  <span>${escapeHtml(item.category || '장소')}${item.area ? ` · ${escapeHtml(item.area)}` : ''}</span>
+                  ${item.reservable ? '<span class="text-rose-500 font-semibold">예약가능</span>' : ''}
+                </div>
+                ${item.note ? `<div class="mt-2 text-[13px] text-gray-700 flex items-center gap-1.5"><span class="text-gray-400 text-xs">≡</span><span>${escapeHtml(item.note)}</span></div>` : ''}
+                <div class="mt-1.5 text-[10.5px] text-gray-400">수정 ${escapeHtml(item.updated_by || '')} · v${item.version || 1}</div>
+                ${editBtns}
+              </div>
+            </div>
+          `);
+        } else if (item.item_type === 'memo') {
+          const editBtns = appState.isEditMode ? `
+            <div class="flex items-center gap-1 mt-2 pt-2 border-t border-gray-100">
+              <button type="button" onclick="event.stopPropagation(); reorderItem('${escapeHtml(item.id)}', -1)" class="px-2 py-0.5 text-xs font-semibold bg-gray-100 rounded text-gray-700">↑</button>
+              <button type="button" onclick="event.stopPropagation(); reorderItem('${escapeHtml(item.id)}', 1)" class="px-2 py-0.5 text-xs font-semibold bg-gray-100 rounded text-gray-700">↓</button>
+              <button type="button" onclick="event.stopPropagation(); deleteScheduleItem('${escapeHtml(item.id)}')" class="ml-auto px-2 py-0.5 text-xs font-semibold bg-rose-50 rounded text-rose-600">삭제</button>
+            </div>
+          ` : '';
+
+          timelineRows.push(`
+            <div class="relative flex items-start gap-3 pb-4">
+              <div class="timeline-line"></div>
+              <div class="relative z-10 w-7 shrink-0 pt-3.5 flex justify-center">
+                <span class="w-2.5 h-2.5 rounded-full bg-indigo-600 ring-4 ring-indigo-50"></span>
+              </div>
+              <div onclick="openEditMemoModal('${escapeHtml(item.id)}')" class="flex-1 bg-white border border-gray-200/90 hover:border-indigo-200 rounded-2xl px-4 py-3 shadow-[0_2px_6px_rgba(15,23,42,0.03)] cursor-pointer transition">
+                <div class="text-[13.5px] font-medium text-gray-800 whitespace-pre-line">${escapeHtml(item.memo_text)}</div>
+                <div class="mt-1 text-[10.5px] text-gray-400">메모 · ${escapeHtml(item.updated_by || '')} · v${item.version || 1}</div>
+                ${editBtns}
+              </div>
+            </div>
+          `);
+        }
+      });
+
+      const fabHtml = appState.fabExpanded ? `
+        <div onclick="toggleFab(false)" class="fixed inset-0 z-30 bg-black/25 max-w-[460px] mx-auto"></div>
+        <div class="fixed bottom-20 right-4 z-40 flex flex-col items-end gap-2.5 animate-pop">
+          <div class="bg-white rounded-2xl shadow-xl border border-gray-100 flex items-center divide-x divide-gray-100 overflow-hidden">
+            <button type="button" onclick="toggleFab(false); openAddMemoModal();" class="px-4 py-3 flex flex-col items-center gap-1 hover:bg-gray-50 min-w-[84px]">
+              <span class="w-6 h-6 rounded bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">≡</span>
+              <span class="text-[11.5px] font-bold text-gray-800">메모 추가</span>
+            </button>
+            <button type="button" onclick="toggleFab(false); openPlaceSearchScreen('recommended');" class="px-4 py-3 flex flex-col items-center gap-1 hover:bg-gray-50 min-w-[84px]">
+              <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">📍</span>
+              <span class="text-[11.5px] font-bold text-gray-800">장소 추가</span>
+            </button>
+          </div>
+          <button type="button" onclick="toggleFab(false)" class="w-12 h-12 rounded-full bg-gray-900 text-white shadow-lg flex items-center justify-center text-xl font-light">×</button>
+        </div>
+      ` : `
+        <button type="button" onclick="toggleFab(true)" class="fixed bottom-6 right-5 z-30 w-[52px] h-[52px] rounded-full bg-[#4f46e5] hover:bg-[#4338ca] text-white shadow-lg flex items-center justify-center transition active:scale-95" aria-label="일정 추가">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+        </button>
+      `;
+
+      return `
+        <div class="flex-1 flex flex-col bg-white relative">
+          <header class="sticky top-0 z-20 bg-white/95 backdrop-blur px-3.5 h-14 flex items-center justify-between border-b border-gray-100">
+            <button type="button" onclick="backToTripsList()" class="p-1.5 rounded-full text-gray-800 hover:bg-gray-100 transition" aria-label="뒤로가기">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <div class="text-center min-w-0">
+              <div class="text-[16px] font-bold text-gray-900 truncate">${escapeHtml(trip.title)}</div>
+              <div class="text-[11px] text-gray-400 font-medium">${escapeHtml(trip.date_range_text)} · 참여 ${members.length}명</div>
+            </div>
+            <button type="button" onclick="openInviteAndShareModal('${escapeHtml(trip.id)}')" class="px-2.5 py-1.5 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold shrink-0">
+              초대·공유
+            </button>
+          </header>
+
+          <div class="relative w-full h-[235px] shrink-0 overflow-hidden bg-[#dceff8]">
+            <div id="detail-map-canvas" class="w-full h-full"></div>
+          </div>
+
+          <section class="flex-1 bg-white rounded-t-3xl -mt-3 relative z-10 shadow-[0_-6px_20px_rgba(15,23,42,0.06)] pt-2 pb-24">
+            <div class="w-10 h-1 bg-gray-200 rounded-full mx-auto mb-2.5"></div>
+
+            <div class="px-4 flex items-center justify-between gap-2 pb-3 border-b border-gray-100">
+              <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                ${dayTabsHtml}
+                <button type="button" onclick="addNewDay()" class="px-2.5 py-1.5 rounded-full text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 shrink-0">+ Day</button>
+              </div>
+              <button type="button" onclick="toggleEditMode()" class="px-2.5 py-1.5 rounded-full text-xs font-bold border shrink-0 ${
+                appState.isEditMode ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
+              }">
+                ⇅ ${appState.isEditMode ? '완료' : '순서/삭제'}
+              </button>
+            </div>
+
+            <div class="px-4 pt-3.5 pb-3 flex items-center justify-between">
+              <div class="flex items-baseline gap-2">
+                <span class="text-[15px] font-extrabold text-gray-900">${escapeHtml(day.label)}</span>
+                <span class="text-[13px] font-semibold text-gray-500">${escapeHtml(day.date_label || '')}</span>
+              </div>
+              <span class="text-[11px] text-gray-400">장소 ${numberedPlaces.length}곳 · 항목 탭 시 개별 수정</span>
+            </div>
+
+            <div class="px-4">
+              ${timelineRows.length > 0 ? timelineRows.join('') : '<div class="text-center py-10 text-sm text-gray-400">아직 등록된 일정이 없습니다. 장소나 메모를 추가해 보세요!</div>'}
+            </div>
+
+            <div class="px-4 pt-2 grid grid-cols-2 gap-2.5">
+              <button type="button" onclick="openAddMemoModal()" class="py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-[13px] font-bold text-gray-800">메모 추가</button>
+              <button type="button" onclick="openPlaceSearchScreen('recommended')" class="py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-[13px] font-bold text-gray-800">장소 추가</button>
+            </div>
+          </section>
+
+          ${fabHtml}
+        </div>
+      `;
+    }
+
+    function renderPlaceSearchScreen() {
+      const trip = getActiveTrip();
+      const day = getActiveDay(trip);
+      const ctx = getDestinationContext(trip, day);
+      const source = appState.searchTab === 'mine' ? appState.mySavedPlaces : ctx.recommendedPlaces;
+      const q = (appState.searchQuery || '').trim().toLowerCase();
+      const filtered = q
+        ? source.filter(p =>
+            p.name.toLowerCase().includes(q) ||
+            (p.category || '').toLowerCase().includes(q) ||
+            (p.area || '').toLowerCase().includes(q)
+          )
+        : source;
+
+      const listHtml = filtered.map(place => `
+        <div class="flex items-center justify-between gap-3 py-3.5 border-b border-gray-100">
+          <div class="min-w-0">
+            <div class="font-bold text-[15px] text-gray-900 truncate">${escapeHtml(place.name)}</div>
+            <div class="text-[12px] text-gray-500 mt-0.5">${escapeHtml(place.description || '')}</div>
+            <div class="text-[11.5px] text-gray-400 mt-1">${escapeHtml(place.category || '관광지')}${place.area ? ` · ${escapeHtml(place.area)}` : ''}</div>
+          </div>
+          <button type="button" onclick="addPlaceItem('${escapeHtml(place.id)}')" class="px-3.5 py-1.5 rounded-full bg-gray-100 hover:bg-[#4f46e5] hover:text-white text-gray-800 text-[12.5px] font-bold shrink-0 transition">
+            추가
+          </button>
+        </div>
+      `).join('');
+
+      return `
+        <div class="flex-1 flex flex-col bg-white">
+          <header class="sticky top-0 z-20 bg-white px-3 h-14 flex items-center gap-2.5 border-b border-gray-100">
+            <button type="button" onclick="backToTripDetail()" class="p-1.5 rounded-full text-gray-800 hover:bg-gray-100 shrink-0">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <div class="flex-1 flex items-center bg-gray-100 rounded-xl px-3 py-2">
+              <input id="place-search-input" type="text" value="${escapeHtml(appState.searchQuery || '')}" oninput="handleSearchInput(this.value, event)" placeholder="${escapeHtml(ctx.label)} 장소 검색" class="w-full bg-transparent text-[13.5px] text-gray-900 placeholder-gray-400 focus:outline-none" />
+            </div>
+          </header>
+
+          <div class="relative w-full h-[215px] shrink-0 overflow-hidden bg-[#dceff8]">
+            <div id="search-map-canvas" class="w-full h-full"></div>
+          </div>
+
+          <div class="grid grid-cols-2 border-b border-gray-200 bg-white">
+            <button type="button" onclick="appState.searchTab='recommended'; renderApp();" class="py-3 text-[13.5px] font-bold relative ${appState.searchTab === 'recommended' ? 'text-gray-900' : 'text-gray-400'}">
+              ${escapeHtml(day?.label || 'Day 1')} 추천 (${escapeHtml(ctx.label)})
+              ${appState.searchTab === 'recommended' ? '<span class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-gray-900"></span>' : ''}
+            </button>
+            <button type="button" onclick="appState.searchTab='mine'; renderApp();" class="py-3 text-[13.5px] font-bold relative ${appState.searchTab === 'mine' ? 'text-gray-900' : 'text-gray-400'}">
+              나만의 장소
+              ${appState.searchTab === 'mine' ? '<span class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-gray-900"></span>' : ''}
+            </button>
+          </div>
+
+          <div id="external-search-links">${externalLinks(appState.searchQuery || ctx.label)}</div>
+          <p class="px-4 text-xs text-gray-500">추천 목록은 예시 데이터입니다. 지도를 클릭해 원하는 좌표도 바로 추가할 수 있습니다.</p>
+          <div id="search-results" class="px-4 pb-8 flex-1 bg-white">
+            ${listHtml || '<div class="text-center py-12 text-sm text-gray-400">일치하는 장소가 없습니다.</div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function openTripDetail(tripId) {
+      appState.activeTripId = tripId;
+      appState.activeView = 'detail';
+      appState.isEditMode = false;
+      appState.fabExpanded = false;
+      const days = appState.daysByTrip[tripId] || [];
+      appState.activeDayId = days[0]?.id || null;
+      renderApp();
+    }
+
+    function backToTripsList() {
+      appState.activeView = 'trips';
+      appState.isEditMode = false;
+      appState.fabExpanded = false;
+      renderApp();
+    }
+
+    function backToTripDetail() {
+      appState.activeView = 'detail';
+      appState.searchQuery = '';
+      renderApp();
+    }
+
+    function selectDayById(dayId) {
+      appState.activeDayId = dayId;
+      appState.isEditMode = false;
+      renderApp();
+    }
+
+    function toggleEditMode() {
+      appState.isEditMode = !appState.isEditMode;
+      renderApp();
+    }
+
+    function toggleFab(v) {
+      appState.fabExpanded = Boolean(v);
+      renderApp();
+    }
+
+    function openPlaceSearchScreen(tab = 'recommended') {
+      appState.activeView = 'search';
+      appState.searchTab = tab;
+      appState.searchQuery = '';
+      renderApp();
+    }
+
+    // --- 충돌 방지 핵심: 장소·메모 개별 항목 CRUD ---
+
+    async function addNewDay() {
+      const trip = getActiveTrip();
+      if (!trip || !supabaseClient) return;
+      const existing = getActiveDays(trip);
+      const nextNum = existing.length + 1;
+      const newDay = {
+        id: uuid(),
+        trip_id: trip.id,
+        day_number: nextNum,
+        label: `Day ${nextNum}`,
+        date_label: `${nextNum}일차`
+      };
+      const { error } = await supabaseClient.from('trip_days').insert(newDay);
+      if (error) {
+        showToast('일차 추가 실패: ' + error.message);
+        return;
+      }
+      appState.activeDayId = newDay.id;
+      await refreshAllWorkspaceData();
+      showToast(`Day ${nextNum}이 추가되었습니다.`);
+    }
+
+    async function addPlaceItem(placeId) {
+      const trip = getActiveTrip();
+      const day = getActiveDay(trip);
+      if (!trip || !day || !supabaseClient) return;
+      const ctx = getDestinationContext(trip, day);
+      const found = ctx.recommendedPlaces.find(p => p.id === placeId) || appState.mySavedPlaces.find(p => p.id === placeId);
+      if (!found) return;
+
+      const currentItems = getDayItems(day.id);
+      const maxOrder = currentItems.reduce((m, it) => Math.max(m, it.sort_order ?? 0), 0);
+
+      const newItem = {
+        id: uuid(),
+        trip_id: trip.id,
+        day_id: day.id,
+        item_type: 'place',
+        name: found.name,
+        category: found.category || '관광지',
+        area: found.area || '',
+        reservable: Boolean(found.reservable),
+        note: found.note || '',
+        memo_text: '',
+        lat: found.lat,
+        lng: found.lng,
+        sort_order: maxOrder + 10,
+        version: 1,
+        updated_by: getCurrentActorLabel(),
+        updated_at: new Date().toISOString()
+      };
+
+      const { error } = await supabaseClient.from('schedule_items').insert(newItem);
+      if (error) {
+        showToast('장소 추가 실패: ' + error.message);
+        return;
+      }
+      await supabaseClient.from('trips').update({ updated_at: new Date().toISOString() }).eq('id', trip.id);
+      appState.activeView = 'detail';
+      appState.searchQuery = '';
+      await refreshAllWorkspaceData();
+      showToast(`"${found.name}"이(가) ${day.label}에 추가되었습니다.`);
+    }
+
+    function openAddMemoModal() {
+      const day = getActiveDay();
+      if (!day) return;
+      openModal(`
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base font-extrabold text-gray-900">${escapeHtml(day.label)} 새 메모 추가</h3>
+          <button type="button" onclick="closeModal()" class="text-gray-400 hover:text-gray-700 text-xl">×</button>
+        </div>
+        <form onsubmit="handleAddMemoSubmit(event)" class="space-y-3.5">
+          <textarea id="new-memo-text" rows="3" required placeholder="예: 저녁 먹고 동궁과 월지 야경 산책" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm"></textarea>
+          <button type="submit" class="w-full py-3 rounded-xl bg-[#4f46e5] text-white text-sm font-bold">메모 저장</button>
+        </form>
+      `);
+    }
+
+    async function handleAddMemoSubmit(e) {
+      e.preventDefault();
+      const text = (document.getElementById('new-memo-text')?.value || '').trim();
+      const trip = getActiveTrip();
+      const day = getActiveDay(trip);
+      if (!text || !trip || !day || !supabaseClient) return;
+
+      const currentItems = getDayItems(day.id);
+      const maxOrder = currentItems.reduce((m, it) => Math.max(m, it.sort_order ?? 0), 0);
+
+      const { error } = await supabaseClient.from('schedule_items').insert({
+        id: uuid(),
+        trip_id: trip.id,
+        day_id: day.id,
+        item_type: 'memo',
+        name: '',
+        category: '',
+        area: '',
+        reservable: false,
+        note: '',
+        memo_text: text,
+        lat: null,
+        lng: null,
+        sort_order: maxOrder + 10,
+        version: 1,
+        updated_by: getCurrentActorLabel(),
+        updated_at: new Date().toISOString()
+      });
+      if (error) {
+        showToast('메모 저장 실패: ' + error.message);
+        return;
+      }
+      closeModal();
+      await refreshAllWorkspaceData();
+      showToast('메모가 추가되었습니다.');
+    }
+
+    function openEditMemoModal(itemId) {
+      if (appState.isEditMode) return;
+      const day = getActiveDay();
+      const item = (getDayItems(day?.id)).find(i => i.id === itemId && i.item_type === 'memo');
+      if (!item) return;
+
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-extrabold text-gray-900">메모 개별 수정 (v${item.version || 1})</h3>
+          <button type="button" onclick="closeModal()" class="text-gray-400 hover:text-gray-700 text-xl">×</button>
+        </div>
+        <p class="text-[11.5px] text-gray-500 mb-3">이 메모 항목만 저장합니다. 다른 장소나 메모와 충돌하지 않습니다.</p>
+        <form onsubmit="handleSaveMemoItem(event, '${escapeHtml(item.id)}', ${item.version || 1})" class="space-y-3.5">
+          <textarea id="edit-memo-text" rows="3" required class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm">${escapeHtml(item.memo_text || '')}</textarea>
+          <div class="flex gap-2">
+            <button type="button" onclick="closeModal(); deleteScheduleItem('${escapeHtml(item.id)}');" class="px-4 py-3 rounded-xl bg-rose-50 text-rose-600 text-sm font-bold">삭제</button>
+            <button type="submit" class="flex-1 py-3 rounded-xl bg-[#4f46e5] text-white text-sm font-bold">이 메모만 저장</button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function handleSaveMemoItem(e, itemId, expectedVersion) {
+      e.preventDefault();
+      const nextText = (document.getElementById('edit-memo-text')?.value || '').trim();
+      if (!nextText || !supabaseClient) return;
+
+      const { data, error } = await supabaseClient
+        .from('schedule_items')
+        .update({
+          memo_text: nextText,
+          version: expectedVersion + 1,
+          updated_by: getCurrentActorLabel(),
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', itemId)
+        .eq('version', expectedVersion)
+        .select();
+
+      if (error) {
+        showToast('메모 수정 실패: ' + error.message);
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        await refreshAllWorkspaceData();
+        showToast('다른 사람이 먼저 이 메모를 수정했습니다. 최신 내용을 불러왔으니 확인 후 다시 저장해 주세요.');
+        return;
+      }
+
+      closeModal();
+      await refreshAllWorkspaceData();
+      showToast('메모가 저장되었습니다.');
+    }
+
+    function openEditPlaceNoteModal(itemId) {
+      if (appState.isEditMode) return;
+      const day = getActiveDay();
+      const item = (getDayItems(day?.id)).find(i => i.id === itemId && i.item_type === 'place');
+      if (!item) return;
+
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-extrabold text-gray-900">${escapeHtml(item.name)} 메모 수정 (v${item.version || 1})</h3>
+          <button type="button" onclick="closeModal()" class="text-gray-400 hover:text-gray-700 text-xl">×</button>
+        </div>
+        <p class="text-[11.5px] text-gray-500 mb-3">이 장소의 메모만 개별 저장합니다.</p>
+        <form onsubmit="handleSavePlaceNote(event, '${escapeHtml(item.id)}', ${item.version || 1})" class="space-y-3.5">
+          <input id="edit-place-note" type="text" value="${escapeHtml(item.note || '')}" placeholder="예: 한옥 카페 & 점심 식사" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm" />
+          <div class="flex gap-2">
+            <button type="button" onclick="closeModal(); deleteScheduleItem('${escapeHtml(item.id)}');" class="px-4 py-3 rounded-xl bg-rose-50 text-rose-600 text-sm font-bold">장소 삭제</button>
+            <button type="submit" class="flex-1 py-3 rounded-xl bg-[#4f46e5] text-white text-sm font-bold">이 장소 메모 저장</button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function handleSavePlaceNote(e, itemId, expectedVersion) {
+      e.preventDefault();
+      const nextNote = (document.getElementById('edit-place-note')?.value || '').trim();
+      if (!supabaseClient) return;
+
+      const { data, error } = await supabaseClient
+        .from('schedule_items')
+        .update({
+          note: nextNote,
+          version: expectedVersion + 1,
+          updated_by: getCurrentActorLabel(),
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', itemId)
+        .eq('version', expectedVersion)
+        .select();
+
+      if (error) {
+        showToast('장소 메모 저장 실패: ' + error.message);
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        await refreshAllWorkspaceData();
+        showToast('다른 사람이 먼저 이 장소를 수정했습니다. 최신 내용을 불러왔습니다.');
+        return;
+      }
+
+      closeModal();
+      await refreshAllWorkspaceData();
+      showToast('장소 메모가 저장되었습니다.');
+    }
+
+    async function reorderItem(itemId, delta) {
+      const day = getActiveDay();
+      if (!day || !supabaseClient) return;
+      const items = getDayItems(day.id);
+      const idx = items.findIndex(i => i.id === itemId);
+      const targetIdx = idx + delta;
+      if (idx < 0 || targetIdx < 0 || targetIdx >= items.length) return;
+
+      const curItem = items[idx];
+      const swapItem = items[targetIdx];
+      const aOrder = curItem.sort_order ?? (idx + 1) * 10;
+      const bOrder = swapItem.sort_order ?? (targetIdx + 1) * 10;
+
+      await Promise.all([
+        supabaseClient.from('schedule_items').update({
+          sort_order: bOrder,
+          version: (curItem.version || 1) + 1,
+          updated_by: getCurrentActorLabel(),
+          updated_at: new Date().toISOString()
+        }).eq('id', curItem.id),
+        supabaseClient.from('schedule_items').update({
+          sort_order: aOrder,
+          version: (swapItem.version || 1) + 1,
+          updated_by: getCurrentActorLabel(),
+          updated_at: new Date().toISOString()
+        }).eq('id', swapItem.id)
+      ]);
+
+      await refreshAllWorkspaceData();
+      showToast('항목 순서가 저장되었습니다.');
+    }
+
+    async function deleteScheduleItem(itemId) {
+      if (!supabaseClient) return;
+      const { error } = await supabaseClient.from('schedule_items').delete().eq('id', itemId);
+      if (error) {
+        showToast('삭제 실패: ' + error.message);
+        return;
+      }
+      await refreshAllWorkspaceData();
+      showToast('항목이 삭제되었습니다.');
+    }
+
+    function openCreateTripModal() {
+      openModal(`
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base font-extrabold text-gray-900">새 여행 일정 만들기</h3>
+          <button type="button" onclick="closeModal()" class="text-gray-400 hover:text-gray-700 text-xl">×</button>
+        </div>
+        <form onsubmit="handleCreateTripSubmit(event)" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">여행 이름</label>
+            <input id="new-trip-title" type="text" required placeholder="예: 경주 2박3일 여행" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">시작일</label>
+              <input id="new-trip-start" type="date" value="2026-12-11" required class="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">종료일</label>
+              <input id="new-trip-end" type="date" value="2026-12-13" required class="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm" />
+            </div>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-[#4f46e5] text-white text-sm font-bold">여행 만들기</button>
+        </form>
+      `);
+    }
+
+    async function handleCreateTripSubmit(e) {
+      e.preventDefault();
+      if (!supabaseClient || !currentUser) return;
+      const title = (document.getElementById('new-trip-title')?.value || '').trim();
+      const start = document.getElementById('new-trip-start')?.value || '2026-12-11';
+      const end = document.getElementById('new-trip-end')?.value || '2026-12-13';
+      if (!title) return;
+
+      const tripId = uuid();
+      const startDot = start.replaceAll('-', '.');
+      const endDot = end.replaceAll('-', '.');
+
+      const { error: tripErr } = await supabaseClient.from('trips').insert({
+        id: tripId,
+        title,
+        date_range_text: `${startDot}-${endDot}`,
+        short_date_text: `${startDot} - ${endDot}`,
+        owner_id: currentUser.id,
+        updated_at: new Date().toISOString()
+      });
+
+      if (tripErr) {
+        showToast('여행 생성 실패: ' + tripErr.message);
+        return;
+      }
+
+      await supabaseClient.from('trip_members').insert({
+        id: uuid(),
+        trip_id: tripId,
+        user_id: currentUser.id,
+        member_email: currentUser.email,
+        invited_email: currentUser.email,
+        display_name: getCurrentActorLabel(),
+        role: 'owner',
+        status: 'accepted',
+        invite_token: uuid()
+      });
+
+      await supabaseClient.from('trip_days').insert([
+        { id: uuid(), trip_id: tripId, day_number: 1, label: 'Day 1', date_label: start.slice(5).replace('-', '/') },
+        { id: uuid(), trip_id: tripId, day_number: 2, label: 'Day 2', date_label: '2일차' }
+      ]);
+
+      closeModal();
+      appState.activeTripId = tripId;
+      appState.activeView = 'detail';
+      await refreshAllWorkspaceData({ tripIdHint: tripId });
+      showToast(`"${title}" 여행이 만들어졌습니다!`);
+    }
+
+    function openInviteAndShareModal(tripId) {
+      const trip = appState.trips.find(t => t.id === tripId) || getActiveTrip();
+      if (!trip) return;
+      const members = appState.membersByTrip[trip.id] || [];
+      const ownerMember = members.find(m => m.role === 'owner') || members[0];
+      const baseUrl = window.location.href.split(/[?#]/)[0];
+      const shareUrl = `${baseUrl}?trip=${encodeURIComponent(trip.id)}${ownerMember?.invite_token ? `&invite=${encodeURIComponent(ownerMember.invite_token)}` : ''}`;
+
+      const memberListHtml = members.map(m => `
+        <div class="flex items-center justify-between text-xs py-1.5 border-b border-gray-100 last:border-none">
+          <span class="font-semibold text-gray-800 truncate">${escapeHtml(m.member_email || m.invited_email || m.display_name || '멤버')}</span>
+          <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold ${m.status === 'accepted' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">
+            ${m.status === 'accepted' ? (m.role === 'owner' ? '방장' : '참여중') : '초대됨'}
+          </span>
+        </div>
+      `).join('');
+
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-extrabold text-gray-900">여행 초대 및 공유</h3>
+          <button type="button" onclick="closeModal()" class="text-gray-400 hover:text-gray-700 text-xl">×</button>
+        </div>
+
+        <div class="mb-4">
+          <label class="block text-xs font-bold text-gray-700 mb-1">동료 이메일 초대</label>
+          <form onsubmit="handleInviteEmailSubmit(event, '${escapeHtml(trip.id)}')" class="flex gap-2">
+            <input id="invite-email-input" type="email" required placeholder="friend@example.com" class="flex-1 px-3 py-2 rounded-xl border border-gray-200 text-xs" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#4f46e5] text-white text-xs font-bold shrink-0">초대 등록</button>
+          </form>
+          <p class="text-[11px] text-gray-400 mt-1">초대된 이메일로 로그인하거나 아래 링크로 접속하면 함께 편집할 수 있습니다.</p>
+        </div>
+
+        <div class="mb-4">
+          <label class="block text-xs font-bold text-gray-700 mb-1">공유 웹 주소</label>
+          <div class="flex items-center gap-2 bg-gray-100 rounded-xl p-2">
+            <input id="invite-share-url" type="text" readonly value="${escapeHtml(shareUrl)}" class="flex-1 bg-transparent text-xs text-gray-800 px-1.5 focus:outline-none" />
+            <button type="button" onclick="copyText(document.getElementById('invite-share-url').value)" class="px-3 py-1.5 rounded-lg bg-gray-900 text-white text-xs font-bold shrink-0">복사</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-xs font-bold text-gray-700 mb-1.5">초대/참여 멤버 (${members.length}명)</div>
+          <div class="bg-gray-50 rounded-xl p-3 max-h-36 overflow-y-auto">
+            ${memberListHtml || '<div class="text-xs text-gray-400">멤버 정보가 없습니다.</div>'}
+          </div>
+        </div>
+      `);
+    }
+
+    async function handleInviteEmailSubmit(e, tripId) {
+      e.preventDefault();
+      if (!supabaseClient) return;
+      const email = (document.getElementById('invite-email-input')?.value || '').trim().toLowerCase();
+      if (!email) return;
+
+      const existing = (appState.membersByTrip[tripId] || []).find(
+        m => (m.invited_email || '').toLowerCase() === email || (m.member_email || '').toLowerCase() === email
+      );
+      if (existing) {
+        showToast('이미 초대 또는 참여 중인 이메일입니다.');
+        return;
+      }
+
+      const { error } = await supabaseClient.from('trip_members').insert({
+        id: uuid(),
+        trip_id: tripId,
+        user_id: null,
+        member_email: email,
+        invited_email: email,
+        display_name: email.split('@')[0],
+        role: 'editor',
+        status: 'invited',
+        invite_token: uuid()
+      });
+
+      if (error) {
+        showToast('초대 등록 실패: ' + error.message);
+        return;
+      }
+
+      await refreshAllWorkspaceData();
+      openInviteAndShareModal(tripId);
+      showToast(`${email} 님을 여행에 초대했습니다.`);
+    }
+
+    async function acceptInviteById(tripId, token) {
+      await acceptInviteIfPresent(tripId, token);
+      await refreshAllWorkspaceData({ tripIdHint: tripId });
+    }
+
+    function copyText(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('공유 주소가 복사되었습니다.');
+      } catch {
+        showToast('주소를 길게 눌러 복사해 주세요.');
+      }
+    }
+
+    function openSettingsModal() {
+      const sqlSnippet = `create table if not exists public.trips (
+  id uuid primary key,
+  title text not null,
+  date_range_text text not null,
+  short_date_text text not null,
+  owner_id uuid not null,
+  updated_at timestamptz default now()
+);
+
+create table if not exists public.trip_members (
+  id uuid primary key,
+  trip_id uuid not null references public.trips(id) on delete cascade,
+  user_id uuid,
+  member_email text,
+  invited_email text,
+  display_name text,
+  role text default 'editor',
+  status text default 'invited',
+  invite_token text,
+  accepted_at timestamptz
+);
+
+create table if not exists public.trip_days (
+  id uuid primary key,
+  trip_id uuid not null references public.trips(id) on delete cascade,
+  day_number int not null,
+  label text not null,
+  date_label text
+);
+
+create table if not exists public.schedule_items (
+  id uuid primary key,
+  trip_id uuid not null references public.trips(id) on delete cascade,
+  day_id uuid not null references public.trip_days(id) on delete cascade,
+  item_type text not null check (item_type in ('place', 'memo')),
+  name text default '',
+  category text default '',
+  area text default '',
+  reservable boolean default false,
+  note text default '',
+  memo_text text default '',
+  lat double precision,
+  lng double precision,
+  sort_order int default 10,
+  version int default 1,
+  updated_by text default '',
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+alter publication supabase_realtime add table public.trips, public.trip_members, public.trip_days, public.schedule_items;`;
+
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-extrabold text-gray-900">Supabase 및 지도 설정</h3>
+          <button type="button" onclick="closeModal()" class="text-gray-400 hover:text-gray-700 text-xl">×</button>
+        </div>
+        <form onsubmit="handleSaveSettingsSubmit(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Supabase Project URL</label>
+            <input id="set-sb-url" type="url" required value="${escapeHtml(settings.supabaseUrl || '')}" placeholder="https://xxxx.supabase.co" class="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Supabase Anon Key</label>
+            <input id="set-sb-key" type="text" required value="${escapeHtml(settings.supabaseAnonKey || '')}" placeholder="eyJhbGciOi..." class="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">내 편집자 닉네임 (선택)</label>
+            <input id="set-editor-name" type="text" value="${escapeHtml(settings.editorName || '')}" placeholder="비워두면 이메일 아이디 표시" class="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">CARTO Basemaps API 키</label>
+            <input id="set-carto-key" type="password" value="${escapeHtml(settings.cartoApiKey || '')}" class="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-[#4f46e5] text-white text-xs font-bold">설정 저장 및 연결</button>
+        </form>
+
+        <div class="mt-4 pt-3 border-t border-gray-100">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold text-gray-700">Supabase SQL Editor용 테이블 생성 SQL</span>
+            <button type="button" onclick="copyText(document.getElementById('sb-sql-box').value)" class="text-[11px] font-bold text-indigo-600">SQL 복사</button>
+          </div>
+          <textarea id="sb-sql-box" readonly rows="6" class="w-full text-[10.5px] font-mono bg-gray-50 border border-gray-200 rounded-xl p-2 text-gray-700">${escapeHtml(sqlSnippet)}</textarea>
+        </div>
+      `);
+    }
+
+    async function handleSaveSettingsSubmit(e) {
+      e.preventDefault();
+      settings = {
+        ...settings,
+        supabaseUrl: (document.getElementById('set-sb-url')?.value || '').trim(),
+        supabaseAnonKey: (document.getElementById('set-sb-key')?.value || '').trim(),
+        editorName: (document.getElementById('set-editor-name')?.value || '').trim(),
+        cartoApiKey: (document.getElementById('set-carto-key')?.value || '').trim()
+      };
+      saveSettingsToStorage(settings);
+      closeModal();
+      await bootstrapAuthAndData();
+      showToast('설정이 저장되었습니다.');
+    }
+
+    let imeComposing = false;
+    let pendingRender = false;
+    const leafletMaps = new Map();
+
+    document.addEventListener('compositionstart', () => { imeComposing = true; }, true);
+    document.addEventListener('compositionend', e => {
+      imeComposing = false;
+      if (e.target.id === 'place-search-input') handleSearchInput(e.target.value);
+      setTimeout(() => {
+        if (pendingRender && !imeComposing) {
+          pendingRender = false;
+          renderApp({ preserveSearchFocus: true });
+        }
+      }, 0);
+    }, true);
+
+    function handleSearchInput(val, event) {
+      appState.searchQuery = val;
+      if (imeComposing || event?.isComposing) return;
+      refreshSearchResults();
+    }
+
+    function refreshSearchResults() {
+      if (appState.activeView !== 'search' || imeComposing) return;
+      const tpl = document.createElement('template');
+      tpl.innerHTML = renderPlaceSearchScreen();
+      for (const id of ['search-results', 'external-search-links']) {
+        const target = document.getElementById(id);
+        const src = tpl.content.querySelector('#' + id);
+        if (target && src) target.innerHTML = src.innerHTML;
+      }
+    }
+
+    function externalLinks(query) {
+      const q = encodeURIComponent(String(query || '').slice(0, 300));
+      return `<div class="map-links"><a href="https://map.naver.com/p/search/${q}" target="_blank" rel="noopener noreferrer">네이버 지도 검색 ↗</a><a href="https://www.google.com/maps/search/?api=1&amp;query=${q}" target="_blank" rel="noopener noreferrer">구글 지도 검색 ↗</a></div>`;
+    }
+
+    function disposeMaps() {
+      for (const map of leafletMaps.values()) {
+        try { map.remove(); } catch {}
+      }
+      leafletMaps.clear();
+    }
+
+    function renderDetailMap() {
+      renderLeafletMap('detail-map-canvas', getNumberedPlaces(getActiveDay()), true);
+    }
+
+    function renderSearchMap() {
+      const ctx = getDestinationContext();
+      const list = appState.searchTab === 'mine' ? appState.mySavedPlaces : ctx.recommendedPlaces;
+      renderLeafletMap('search-map-canvas', list.map((p, i) => ({ ...p, orderNumber: i + 1 })), false);
+    }
+
+    function renderLeafletMap(id, places, connect) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (!(settings.cartoApiKey || '').trim()) {
+        el.innerHTML = '<div style="padding:18px;background:#eef2ff;height:100%;font-size:13px;">CARTO 키를 설정해 주세요.</div>';
+        return;
+      }
+      if (!window.L) {
+        el.innerHTML = '<div style="padding:18px;font-size:13px;">지도를 불러오지 못했습니다.</div>';
+        return;
+      }
+      const ctx = getDestinationContext();
+      const valid = (places || []).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+      const map = L.map(el).setView([ctx.center.lat, ctx.center.lng], 13);
+      leafletMaps.set(id, map);
+
+      L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=' + encodeURIComponent(settings.cartoApiKey.trim()), {
+        maxZoom: 20,
+        attribution: '&copy; OpenStreetMap &copy; CARTO'
+      }).addTo(map);
+
+      const points = [];
+      valid.forEach((p, i) => {
+        points.push([p.lat, p.lng]);
+        const color = PIN_COLORS[i % PIN_COLORS.length];
+        const marker = L.marker([p.lat, p.lng], {
+          title: p.name,
+          icon: L.divIcon({
+            className: '',
+            html: `<span class="custom-pin" style="background:${color}">${p.orderNumber || i + 1}</span>`,
+            iconSize: [28, 28],
+            iconAnchor: [14, 14]
+          })
+        }).addTo(map);
+        marker.bindPopup(`<strong>${escapeHtml(p.name)}</strong>${externalLinks(p.name)}`);
+      });
+
+      if (connect && points.length > 1) {
+        L.polyline(points, { color: '#4f46e5', weight: 3 }).addTo(map);
+      }
+      if (points.length > 0) {
+        map.fitBounds(L.latLngBounds(points), { padding: [35, 35], maxZoom: 15 });
+      }
+
+      map.on('click', e => openMapPlaceModal(e.latlng.lat, e.latlng.lng));
+    }
+
+    function openMapPlaceModal(lat, lng) {
+      const trip = getActiveTrip();
+      const day = getActiveDay(trip);
+      if (!trip || !day) return;
+      openModal(`
+        <h3 class="font-bold text-base mb-2">선택 위치에 장소 추가</h3>
+        <p class="text-xs text-gray-500 mb-3">${lat.toFixed(6)}, ${lng.toFixed(6)}</p>
+        <form onsubmit="handleMapPlaceSubmit(event, ${lat}, ${lng})" class="space-y-3">
+          <input id="map-place-name" type="text" required maxlength="160" placeholder="장소 이름 입력" class="w-full border border-gray-200 rounded-xl p-3 text-sm" />
+          <button type="submit" class="w-full bg-indigo-600 text-white rounded-xl p-3 text-sm font-bold">일정에 추가</button>
+        </form>
+      `);
+    }
+
+    async function handleMapPlaceSubmit(e, lat, lng) {
+      e.preventDefault();
+      const name = (document.getElementById('map-place-name')?.value || '').trim();
+      const trip = getActiveTrip();
+      const day = getActiveDay(trip);
+      if (!name || !trip || !day || !supabaseClient) return;
+
+      const currentItems = getDayItems(day.id);
+      const maxOrder = currentItems.reduce((m, it) => Math.max(m, it.sort_order ?? 0), 0);
+
+      const { error } = await supabaseClient.from('schedule_items').insert({
+        id: uuid(),
+        trip_id: trip.id,
+        day_id: day.id,
+        item_type: 'place',
+        name,
+        category: '지도 추가',
+        area: '',
+        reservable: false,
+        note: '',
+        memo_text: '',
+        lat,
+        lng,
+        sort_order: maxOrder + 10,
+        version: 1,
+        updated_by: getCurrentActorLabel(),
+        updated_at: new Date().toISOString()
+      });
+
+      if (error) {
+        showToast('장소 추가 실패: ' + error.message);
+        return;
+      }
+
+      closeModal();
+      appState.activeView = 'detail';
+      await refreshAllWorkspaceData();
+      showToast(`"${name}"이(가) 추가되었습니다.`);
+    }
+
+    function closeModal() {
+      const root = document.getElementById('modal-root');
+      if (!root) return;
+      root.classList.add('hidden');
+      root.classList.remove('flex');
+      root.innerHTML = '';
+    }
+
+    function openModal(html) {
+      const root = document.getElementById('modal-root');
+      if (!root) return;
+      root.innerHTML = `
+        <div onclick="closeModal()" class="fixed inset-0 bg-black/40"></div>
+        <div class="relative z-10 w-full max-w-[460px] bg-white rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-pop max-h-[88dvh] overflow-y-auto">
+          ${html}
+        </div>
+      `;
+      root.classList.remove('hidden');
+      root.classList.add('flex');
+    }
+
+    function renderApp(options = {}) {
+      if (imeComposing) {
+        pendingRender = true;
+        return;
+      }
+      disposeMaps();
+      const appEl = document.getElementById('app');
+      if (!appEl) return;
+
+      let prevCursor = null;
+      const searchInput = document.getElementById('place-search-input');
+      if (options.preserveSearchFocus && searchInput && document.activeElement === searchInput) {
+        prevCursor = searchInput.selectionStart;
+      }
+
+      if (!isSupabaseConfigured() || !currentUser) {
+        appEl.innerHTML = renderSetupOrLoginScreen();
+        return;
+      }
+
+      if (appState.activeView === 'detail') {
+        appEl.innerHTML = renderTripDetailScreen();
+        renderDetailMap();
+      } else if (appState.activeView === 'search') {
+        appEl.innerHTML = renderPlaceSearchScreen();
+        renderSearchMap();
+        if (options.preserveSearchFocus && prevCursor !== null) {
+          const nextInput = document.getElementById('place-search-input');
+          if (nextInput) {
+            nextInput.focus();
+            nextInput.setSelectionRange(prevCursor, prevCursor);
+          }
+        }
+      } else {
+        appEl.innerHTML = renderTripsScreen();
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      if (!currentUser) return;
+      if (appState.activeView === 'detail') renderDetailMap();
+      else if (appState.activeView === 'search') renderSearchMap();
+    });
+
+    window.onload = function () {
+      bootstrapAuthAndData();
+    };
+  </script>
+</body>
+</html>
